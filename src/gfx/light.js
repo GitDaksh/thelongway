@@ -28,3 +28,6 @@ fn fogDensity(W: vec3f, z: f32) -> vec4f { let m = F.wind.xy * F.time.x; let q =
  let top = F.fogA.z + (n1 - .45) * F.fogB.y * 2.2; let lay = F.fogA.y * smoothstep(top + F.fogB.x, top - F.fogB.x, W.y) * mix(.35, 1.5, smoothstep(.25, .7, n)); var mist = 0.; if (F.fogB.z > 0. && z < 2500.) { let u = vec2i((W.xz + 8192.) * .25); let g = f32(textureLoad(HT, clamp(u, vec2i(0), vec2i(4095)), 0).r) * .03125 - 64.; mist = F.fogB.z * exp(-max(0., W.y - g) * .16) * smoothstep(.38, .68, n2 + (n1 - .5) * .6) * 1.6; }
  let d = F.fogA.x * exp(-max(0., W.y - 60.) * .0011) * mix(.7, 1.3, n) + lay + mist + F.wx2.w * .012 * mix(.4, 1.6, n2); return vec4f(mix(vec3f(.98), vec3f(.95, .72, .48), sat(F.wx2.w * 2.)), d); }
 `);
+wgsl('mirror', `
+fn mirror(R: vec3f, P: vec3f, ro: f32) -> vec3f { var c = textureSampleLevel(ENV, LS, R, ro * 5.).rgb; let q = R / (abs(R.x) + abs(R.y) + abs(R.z)); let sz = vec2f(textureDimensions(RF)); if (sz.x > 2.) { let l = length(R.xz); let e = asin(clamp(R.y, -1., 1.)); let r = (1.5707963 - e) / 2.2; if (r < 1.) { let uv = R.xz / max(l, 1e-4) * r * .5 + .5; let t = textureSampleLevel(RF, LS, uv, 0.); c = mix(c, t.rgb, t.a * smoothstep(1., .93, r)); } } return c; }
+`);

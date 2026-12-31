@@ -10,7 +10,7 @@ export const MAXL = 256, CLX = 16, CLY = 9, CLZ = 24, CSTR = 25;
 const HALTON = (() => { const h = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = i / b | 0; } return r; }; return Array.from({ length: 32 }, (_, i) => [h(i + 1, 2) - .5, h(i + 1, 3) - .5]); })();
 export class Renderer {
   constructor(canvas) {
-    this.canvas = canvas; this.T = new Timers(); this.frame = 0; this.things = []; this.q = { scale: .5, out: 1, shadow: 2048, ao: 1, fog: 1, ssr: 1, blur: 1 };
+    this.canvas = canvas; this.T = new Timers(); this.frame = 0; this.things = []; this.q = { scale: +(new URLSearchParams(location.search).get('scale') || .5), out: 1, shadow: 2048, ao: 1, fog: 1, ssr: 1, blur: 1 };
     this.cam = { pos: [0, 100, 0], fwd: [0, 0, -1], up: [0, 1, 0], fov: 60 * Math.PI / 180, near: .08 }; this.prev = null; this.lampList = [];
     this.env = { sun: [0, 1, 0], sunE: [1, 1, 1], exposure: .2 };
     this.g0 = layout('vfc', 'u'); this.gLV = layout('v', 'u'); this.fb = buf('frame', F.size, UB()); this.bg0 = group(this.g0, this.fb);

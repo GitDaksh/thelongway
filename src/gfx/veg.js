@@ -20,7 +20,7 @@ struct Leaf { lay: i32, tint: vec3f, grey: f32, thin: f32 }
 fn leafOf(l: i32, tone: f32, h: f32) -> Leaf { let s = F.season; var k = 0; var a = s.x; if (h > a) { k = 1; a += s.y; } if (k == 1 && h > a) { k = 2; a += s.z; } if (k == 2 && h > a) { k = 3; } let v = .72 + .56 * tone; var o = Leaf(l, vec3f(v), 0., 0.);
  if (l >= 4 && l <= 6) { if (k == 1) { o.lay = 7 + (l & 1); o.tint = vec3f(.80, .92, .62) * v; } if (k == 2) { o.lay = 7 + (l & 1); o.tint = mix(vec3f(5.2, 1.7, .5), vec3f(4.2, 2.5, .7), tone); o.grey = 1.; } if (k == 3) { o.thin = 1.; } }
  else if (l == 7 || l == 8 || l == 11 || l == 12) { if (k == 0) { o.tint = vec3f(1.15, 1.28, .75) * v; } if (k == 2) { o.tint = mix(vec3f(5.6, 2.3, .55), vec3f(4.4, 3.4, .8), tone) * (.8 + .4 * h); o.grey = 1.; } if (k == 3) { o.thin = 1.; } }
- else if (l == 9 || l == 10) { if (k < 2) { o.tint = select(vec3f(1.2, 1.55, .42), vec3f(1.7, 1.95, .5), k == 0) * v; o.grey = 1.; } if (k == 2) { o.tint = mix(vec3f(1.35, .55, .42), vec3f(1.3, 1.0, .7), tone); } if (k == 3) { o.thin = 1.; } }
+ else if (l == 9 || l == 10) { if (k < 2) { o.tint = select(vec3f(1.2, 1.55, .42), vec3f(1.7, 1.95, .5), k == 0) * v; o.grey = 1.; } if (k == 2) { o.tint = mix(vec3f(1.02, .56, .40), vec3f(1.12, .92, .62), tone); } if (k == 3) { o.thin = 1.; } }
  else if (l == 13) { o.tint = select(vec3f(.9, 1.1, .6), vec3f(2.2, 1.3, .5), k > 1) * v; o.grey = select(0., 1., k > 1); } else { o.tint = mix(vec3f(.92, .95, .80), vec3f(1.05, 1.0, .82), tone) * v; } return o; }
 `);
 const CULL = `#include "frame"

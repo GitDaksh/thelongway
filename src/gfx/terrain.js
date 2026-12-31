@@ -27,13 +27,13 @@ fn groundMat(P: vec3f, W: vec3f, N0: vec3f, verge: f32, px: vec2f) -> GB {
  let slope = 1. - N0.y; let far = smoothstep(60., 700., dist); let w = W.xz; let dx = dWx.xz; let dy = dWy.xz;
  let red = g2.b; let snowLine = mix(1550., 455., g3.b) + (n2.x - .5) * 160.; let winter = F.wx.w;
  let sn = sat(smoothstep(-60., 120., W.y - snowLine) * smoothstep(.62, .25, slope) + winter * smoothstep(.7, .35, slope + (n3.x - .5) * .3) * smoothstep(.02, .5, winter * 1.3 - (1. - g3.r) * .4 + (n2.y - .5) * .5 + .15));
- let rock = smoothstep(.20, .34, slope + (nn - .5) * .16 + red * .03 + g1.r * -.05); let salt = g2.g; let sand = g2.r * (1. - salt); let field = g1.b; let forest = sat((g1.r - .12) * 1.5 + (n2.y - .5) * .5) * (1. - verge * .5); let lush = g1.g;
+ let rock = smoothstep(.20, .34, slope + (nn - .5) * .16 + red * .03 + g1.r * -.05 - sat(g1.g * 1.3 - .3) * .07); let salt = g2.g; let sand = g2.r * (1. - salt); let field = g1.b; let forest = sat((g1.r - .12) * 1.5 + (n2.y - .5) * .5) * (1. - verge * .5); let lush = g1.g;
  // base: grass, tinted by season and dryness
  let sea = F.season; let gsum = vec3f(.86, 1.02, .52); let gspr = vec3f(.98, 1.18, .5); let gaut = vec3f(1.5, 1.12, .48); let gwin = vec3f(1.25, 1.02, .66); let gt = gspr * sea.x + gsum * sea.y + gaut * sea.z + gwin * sea.w; let dryT = vec3f(2.4, 1.78, .92);
  var m = Mix(vec3f(.08), vec3f(0.), .9, 1., 0., 0.); let gl = layT(${'0'}, w, dx, dy, .36, far); let gtint = mix(dryT, gt, sat(lush * 1.3 - .15 + (n2.x - .5) * .6)) * (.78 + .44 * n1.y) * (.86 + .28 * n3.y);
  m.al = gl.a.rgb * gtint; m.nt = wn(gl.n.xy, .9); m.ro = gl.n.z; m.ao = gl.n.w; m.h = .5 + gl.a.a * .4;
  if (forest > .02) { let l = layT(1, w, dx, dy, .42, far); blend(&m, l, forest * .95, mix(vec3f(.95, .95, .8), vec3f(.62, .78, .42), sat(n2.y * 1.6 - .5) * .6), wn(l.n.xy, 1.1)); }
- let dirt = sat(smoothstep(.1, .2, slope + (n3.x - .5) * .14) * .75 * (1. - rock) + smoothstep(.62, .75, n2.x) * .45 * (1. - forest * .6) + field * .5 * (1. - lush * .3) + verge * .55 * smoothstep(.35, .6, n3.y + verge * .4)); if (dirt > .02) { let l = layT(5, w, dx, dy, .4, far); blend(&m, l, dirt * .8, mix(vec3f(1.), vec3f(1.9, 1.05, .62), red), wn(l.n.xy, 1.)); }
+ let dirt = sat(smoothstep(.1, .2, slope + (n3.x - .5) * .14) * .75 * (1. - rock) * mix(1., .12, sat(lush * 1.5 - .2) * (1. - red)) + smoothstep(.62, .75, n2.x) * .45 * (1. - forest * .6) + field * .5 * (1. - lush * .3) + verge * .55 * smoothstep(.35, .6, n3.y + verge * .4)); if (dirt > .02) { let l = layT(5, w, dx, dy, .4, far); blend(&m, l, dirt * .8, mix(vec3f(1.), vec3f(1.9, 1.05, .62), red), wn(l.n.xy, 1.)); }
  if (sand > .02) { let l = layT(7, w, dx, dy, .24, far); blend(&m, l, sand * (.75 + .3 * n2.x), mix(vec3f(.92, .95, 1.), vec3f(1.05, .82, .62), red), wn(l.n.xy, .8)); }
  if (verge > .02) { let l = layT(4, w, dx, dy, .62, far); blend(&m, l, sat(verge * 1.5 - .45 + (n3.x - .5) * .7) * .9, mix(vec3f(.62, .58, .52), vec3f(.95, .6, .42), red * .8), wn(l.n.xy, 1.2)); }
  if (rock > .02) { // cliffs: pick a side to project from, per pixel; the time filter blends them
@@ -43,6 +43,7 @@ fn groundMat(P: vec3f, W: vec3f, N0: vec3f, verge: f32, px: vec2f) -> GB {
   blend(&m, l, rock * 1.25, mix(grey, rr, sat(red * 1.6)), nt * 1.35); }
  if (salt > .02) { let l = layT(8, w, dx, dy, .105, far * .7); blend(&m, l, salt * 1.4, vec3f(1.) * (.9 + .14 * n1.y), wn(l.n.xy, 1.)); }
  if (sn > .02) { let l = layT(6, w, dx, dy, .3, far); blend(&m, l, sn * 1.6, vec3f(1.), wn(l.n.xy, .55)); }
+ { let mo = sat(lush * 1.5 - .35) * sat(.35 + forest * .5 + n2.x * .9 - .3) * (1. - verge) * (1. - sn) * (1. - salt) * (1. - red) * (F.season.x + F.season.y + F.season.z * .55 + F.season.w * .4); m.al = mix(m.al, m.al * vec3f(.70, .98, .44) * 1.12, mo * .8); }
  // far away the forest is drawn as a dark, bumpy roof of trees
  let canopy = smoothstep(.25, .6, g1.r) * smoothstep(1500., 2600., dist) * (1. - rock * .6) * (1. - salt); if (canopy > 0.) { let cn = textureSampleLevel(NZ, RS, W.xz * .043, 0.).rg; let fg = F.season; let cc = (vec3f(.022, .042, .017) * (fg.x + fg.y) + vec3f(.05, .036, .014) * fg.z + vec3f(.04, .045, .04) * fg.w) * (.6 + .9 * cn.x); m.al = mix(m.al, mix(cc, vec3f(.75), winter * .55), canopy); m.nt = mix(m.nt, vec3f(cn.x - .5, 0., cn.y - .5) * 1.1, canopy); m.ro = mix(m.ro, .95, canopy); m.ao = mix(m.ao, .75, canopy); }
  let N = normalize(N0 + m.nt * mix(1., .55, far)); let wetdark = 0.; return pack(sat3(m.al), m.ao, N, sat(m.ro), 0., 0., 0., mix(.9, .35, rock) * (1. - sn) * (1. - salt * .6), g3.r); }

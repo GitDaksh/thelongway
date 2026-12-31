@@ -64,7 +64,7 @@ fn stars(d: vec3f) -> vec3f { if (d.y < 0.) { return vec3f(0.); } let a = F.time
   c += stars(ray) * cl * (1. - day); let f = textureSampleLevel(FG, LS, vec3f(uv, 1.), 0.); let fa = mix(1., f.a, smoothstep(.55, -.02, ray.y)); return vec4f(c * fa + f.rgb, 1.); }
  let P = clipToP(uv, d); let z = F.cam.w / d; let ga = textureLoad(RA, px, 0); let gn = textureLoad(RN, px, 0); let gm = textureLoad(RM, px, 0); let N = octD(gn.xy); let V = -normalize(P); var rough = clamp(gn.z, .045, 1.); let cls = i32(gn.w * 3. + .5); var alb = ga.rgb; let metal = gm.r;
  if (cls == 2) { let e = exp2(gm.g * 16. - 9.) * alb * mix(1., .30, F.sunE.w); let ap2 = textureSampleLevel(AP, LS, vec3f(uv, sqrt(z / 28000.)), 0.); let f2 = fogAt(uv, z); return vec4f((e * ap2.a + ap2.rgb) * f2.a + f2.rgb, 1.); }
- let rot = ignT(v.p.xy) * 6.2831853; let ao0 = aoAt(v.p.xy, z); let ao = min(ao0, ga.a); let skyv = mix(.25, 1., gm.a);
+ let rot = ignT(v.p.xy) * 6.2831853; let ao0 = aoAt(v.p.xy, z); let ao = max(min(ao0, ga.a), select(0., .34 + .3 * ga.a, cls == 1)); let skyv = mix(.25, 1., gm.a);
  // rain: porous ground darkens, everything gets a thin film
  let wet = F.wx.x; let up = sat(N.y); let film = wet * mix(.55, 1., up) * select(1., 0., cls == 2); alb *= mix(1., .52, film * gm.b); rough = mix(rough, max(.09, rough * .42), film * mix(.45, .85, 1. - gm.b * .5));
  let f0 = mix(vec3f(.04 * select(1., .6, cls == 1)), alb, metal); let dif = alb * (1. - metal); let nv = sat(dot(N, V));

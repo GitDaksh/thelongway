@@ -73,7 +73,9 @@ def main():
         for s in (1, 2, 3, 5, 8, 12, 18, 27, 40, 60): dx, dz = int(round(math.cos(a) * s)), int(round(math.sin(a) * s)); sh = np.roll(np.roll(h3, -dz, 0), -dx, 1); hz = np.maximum(hz, (sh - h3) / (16 * math.hypot(dx, dz) + 1e-6))
         vis += 1 - hz / np.sqrt(1 + hz * hz)
     vis = np.clip(up(vis / 12, n2), 0, 1)
-    sand = np.clip(w2('desert') * .9 + smooth(3.2, 1.4, h2) * smooth(-30, 10, up(b['sd'], n2)) * (1 - city) + w2('salt') * .15 + w2('bazaar') * .25 + w2('palm') * .25 * smooth(.5, .0, nz + .5), 0, 1); salt = smooth(.42, .62, w2('salt') + nz * .06) * smooth(19, 14, h2); red = np.clip(w2('canyon') * 1.2 + w2('desert') * .35, 0, 1); field = fm
+    sand = np.clip(w2('desert') * .9 + smooth(3.2, 1.4, h2) * smooth(-30, 10, up(b['sd'], n2)) * (1 - city) + w2('salt') * .15 + w2('bazaar') * .25 + w2('palm') * .25 * smooth(.5, .0, nz + .5), 0, 1); salt = smooth(.42, .62, w2('salt') + nz * .06) * smooth(19, 14, h2); red = np.clip(w2('canyon') * 1.2 + w2('desert') * .35, 0, 1)
+    # b channel: rice in the west, vines in the north-east, tea on the ghats
+    clear = smooth(2, 7, d2 - 4) * (1 - town); tea = smooth(1500, 900, np.hypot(X2 - 1050, Z2 - 1230)) * smooth(-.30, .02, nz) * smooth(.80, .55, s2) * smooth(.10, .17, s2) * clear; vin = np.clip(w2('vine') * 1.25, 0, 1) * smooth(-.22, .06, nz) * smooth(.40, .26, s2) * clear * smooth(-1500, -1700, Z2); forest *= (1 - tea) * (1 - vin * .96); lush = np.maximum(lush, tea); field = np.clip(np.maximum(np.maximum(fm, tea), vin), 0, 1)
     from PIL import Image
     def png(name, *c): a = np.stack([np.clip(x, 0, 1) for x in c], -1); im = Image.fromarray((a * 255 + .5).astype(np.uint8), 'RGB'); im.save(OUT + name, quality=88, subsampling='4:4:4', speed=7); print(name, os.path.getsize(OUT + name) // 1024, 'KB')
     png('ground1.avif', forest, lush, field); png('ground2.avif', sand, salt, red); png('ground3.avif', vis, fl, np.clip(w2('snow') * .9 + w2('alps') * .8, 0, 1))

@@ -4,9 +4,9 @@ import { GB_FORMATS, GB_STATIC, DEPTH } from './gbuffer.js';
 import { loadArray, mipmaps } from './textures.js';
 import './facade.js';
 // Trees: the graphics card itself decides which ones are visible and how detailed each must be.
-const MAXT = 1 << 17, NM = 17; // instances, models
+const MAXT = 1 << 17, NM = 24; // instances, models
 // room for each model at each level: [full, medium, low]
-const CAP = [48, 512, 1536], IMP = 65536, SHC = [64, 512, 2048, 2048]; // the last slice shares one list of 2048 * 17
+const CAP = [96, 768, 1536], IMP = 65536, SHC = [96, 640, 2048, 2048]; // the last slice shares one list of 2048 * 24
 wgsl('tree', `
 struct Tree { p: vec3f, k: u32 }
 fn tMod(k: u32) -> u32 { return k & 31u; }
@@ -15,7 +15,7 @@ fn tSize(k: u32) -> f32 { return f32((k >> 13u) & 255u) * .00784314; }
 fn tTone(k: u32) -> f32 { return f32((k >> 21u) & 255u) * .00392157; }
 fn rotY(v: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 // season picks the picture and tint for each kind of leaf: x layer, yzw tint, w>1 means "grey first"
-fn leafRep(l: i32) -> f32 { return select(select(1., 2., l >= 7 && l <= 12), 2., l >= 4 && l <= 6); }
+fn leafRep(l: i32) -> f32 { return select(1., 2., (l >= 4 && l <= 12) || l == 18 || l == 19); }
 struct Leaf { lay: i32, tint: vec3f, grey: f32, thin: f32 }
 fn leafOf(l: i32, tone: f32, h: f32) -> Leaf { let s = F.season; var k = 0; var a = s.x; if (h > a) { k = 1; a += s.y; } if (k == 1 && h > a) { k = 2; a += s.z; } if (k == 2 && h > a) { k = 3; } let v = .72 + .56 * tone; var o = Leaf(l, vec3f(v), 0., 0.);
  if (l >= 4 && l <= 6) { if (k == 1) { o.lay = 7 + (l & 1); o.tint = vec3f(.80, .92, .62) * v; } if (k == 2) { o.lay = 7 + (l & 1); o.tint = mix(vec3f(5.2, 1.7, .5), vec3f(4.2, 2.5, .7), tone); o.grey = 1.; } if (k == 3) { o.thin = 1.; } }
@@ -81,7 +81,7 @@ struct TI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) uv: vec2f
 struct V { @builtin(position) p: vec4f, @location(0) n: vec3f, @location(1) uv: vec2f, @location(2) @interpolate(flat) lay: i32, @location(3) tint: vec4f, @location(4) ao: f32 }
 @vertex fn vs(v: TI) -> V { var o: V; o.p = U.m * vec4f(v.p, 1.); o.n = v.n.xyz; o.ao = f32(v.e.y) / 255.; if (U.k.x > .5) { let l = leafOf(i32(v.e.x), f32(v.e.w) / 255., .5); o.uv = v.uv * leafRep(l.lay); o.lay = l.lay; o.tint = vec4f(l.tint, l.grey); if (l.thin > .5) { o.p = vec4f(0.); } } else { o.uv = v.uv * vec2f(8., 32.); o.lay = i32(v.e.x); o.tint = vec4f(1., 1., 1., 0.); } return o; }
 struct O { @location(0) a: vec4f, @location(1) n: vec4f }
-@fragment fn fs(v: V) -> O { let l = textureSample(LA, AS, v.uv, v.lay); let b = textureSample(BA, AS, v.uv, min(v.lay, 5)); let leaf = U.k.x > .5; if (leaf && l.a < .4) { discard; } var c = select(b.rgb, l.rgb, leaf); if (v.tint.w > .5) { c = vec3f(luma(c)); } let n = octE(normalize(v.n)); return O(vec4f(sat3(c * v.tint.rgb), 1.), vec4f(n, v.ao, select(0., 1., leaf))); }`;
+@fragment fn fs(v: V) -> O { let l = textureSample(LA, AS, v.uv, v.lay); let b = textureSample(BA, AS, v.uv, min(v.lay, 8)); let leaf = U.k.x > .5; if (leaf && l.a < .4) { discard; } var c = select(b.rgb, l.rgb, leaf); if (v.tint.w > .5) { c = vec3f(luma(c)); } let n = octE(normalize(v.n)); return O(vec4f(sat3(c * v.tint.rgb), 1.), vec4f(n, v.ao, select(0., 1., leaf))); }`;
 const FAR = `#include "frame"
 #include "gbuf"
 #include "tree"

@@ -6,7 +6,9 @@ export class Save {
   constructor() { let d = null; try { d = JSON.parse(store.get(KEY)); } catch (e) { } if (!d || !Array.isArray(d.list) || !d.list.length) d = { cur: 0, list: [fresh('Player 1')] }; d.list = d.list.map(p => this.fix(p)); this.d = d; this.first = !store.get(KEY); }
   fix(p) { const f = fresh(p && p.name); if (!p || typeof p !== 'object') return f; const o = { ...f, ...p }; for (const k of Object.keys(f)) if (f[k] !== null && typeof f[k] === 'object' && !Array.isArray(f[k])) o[k] = { ...f[k], ...(p[k] && typeof p[k] === 'object' && !Array.isArray(p[k]) ? p[k] : {}) }; else if (Array.isArray(f[k]) && !Array.isArray(o[k])) o[k] = f[k]; for (const c of f.cars) if (!o.cars.includes(c)) o.cars.push(c); if (!Number.isFinite(o.credits)) o.credits = 0; if (o.pos && !(Array.isArray(o.pos) && o.pos.every(Number.isFinite))) o.pos = null; if (!o.cars.includes(o.car)) o.car = 'coupe'; return o; }
   get p() { return this.d.list[this.d.cur] || this.d.list[0]; }
-  write() { this.p.seen = Date.now(); this.dirty = 0; return store.set(KEY, JSON.stringify(this.d)); }
+  // test runs use a player of their own and never touch what is stored
+  practice() { this.ro = 1; this.d = { cur: 0, list: [fresh('Test')] }; }
+  write() { if (this.ro) return true; this.p.seen = Date.now(); this.dirty = 0; return store.set(KEY, JSON.stringify(this.d)); }
   touch() { this.dirty = 1; }
   tick(dt) { this.t = (this.t || 0) + dt; if (this.t > 4) { this.t = 0; if (this.dirty) this.write(); } }
   add(name) { if (this.d.list.length >= 6) return false; this.d.list.push(fresh(name)); this.d.cur = this.d.list.length - 1; this.write(); return true; }

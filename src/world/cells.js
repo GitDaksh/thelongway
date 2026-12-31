@@ -4,6 +4,7 @@ import { Mesh } from './mesh.js';
 import { roadside, TOWN, PAVE } from './roadside.js';
 import { planSigns } from './signs.js';
 import { marks, planMarks } from './marks.js';
+import { railway, railWork } from './rail.js';
 // Builds the world in 256 m squares: road surface, verges, rails, walls, posts, wires and the list of trees.
 export const CS = 256;
 export const L = { grass: 0, forest: 1, rockA: 2, rockB: 3, gravel: 4, dirt: 5, snow: 6, sand: 7, salt: 8, litter: 9, concrete: 10, rockC: 11, plain: 12, metal: 13, wood: 14, stone: 15 };
@@ -15,6 +16,7 @@ export const surfOf = r => r.cls === 'gravel' ? 1 : r.cls === 'dirt' ? 2 : 0;
 export class Builder {
   constructor(world, maps) {
     this.w = world; this.maps = maps; this.info = new Map(); this.byCell = new Map(); this.lamps = []; this.solids = []; this.signAt = planSigns(world).at; this.marks = planMarks(world);
+    this.railCell = new Map(); { const r = railway(world); let a = 0, key = this.key(r.x[0], r.z[0]); for (let i = 1; i < r.n; i++) { const k = i < r.n - 1 ? this.key(r.x[i], r.z[i]) : -1; if (k !== key) { let l = this.railCell.get(key); if (!l) this.railCell.set(key, l = []); l.push([a, Math.min(i, r.n - 1)]); a = i; key = k; } } }
     for (const r of world.roads) { let a = 0, key = this.key(r.x[0], r.z[0]); for (let i = 1; i <= r.n - 1; i++) { const k = i < r.n - 1 ? this.key(r.x[i], r.z[i]) : -1; if (k !== key) { this.put(key, r, a, Math.min(i, r.n - 1)); a = i; key = k; } } }
   }
   key(x, z) { return (Math.floor(x / CS) + 64) * 256 + Math.floor(z / CS) + 64; }
@@ -40,7 +42,7 @@ export class Builder {
     const list = this.byCell.get((cx + 64) * 256 + cz + 64) || [], ox = cx * CS, oz = cz * CS, w = this.w; let oy = Math.round(w.ground(ox + CS / 2, oz + CS / 2)); if (list.length) oy = Math.round(list[0][0].y[list[0][1]]);
     const road = new Mesh(2048), side = new Mesh(4096), prop = new Mesh(2048), bld = new Mesh(1024); this.o = [ox, oy, oz]; this.lamps = []; this.solids = []; const key = (cx + 64) * 256 + cz + 64;
     for (const [r, a, b] of list) { this.ribbon(road, r, a, b); const tw = TOWN.test(r.cls); if (tw) this.street(prop, r, a, b); else { this.verge(side, r, a, b); this.dress(prop, r, a, b); this.country(prop, r, a, b); } this.tunnel(prop, r, a, b); this.bridge(prop, r, a, b); this.span(prop, r, a, b, 0); this.snowwalls(prop, r, a, b); this.strings(prop, r, a, b); if (r.cls === 'exp') this.express(prop, r, a, b); this.signs(prop, r, a, b); }
-    this.landmarks(prop, key); this.paved(road, cx, cz); for (const q of this.w.ramps || []) if (Math.floor(q.x / CS) === cx && Math.floor(q.z / CS) === cz) this.ramp(prop, q); if (this.towns) this.towns.build(key, this, bld, prop);
+    for (const [a, b] of this.railCell.get(key) || []) { const r = this.w.rail; this.bridge(prop, r, a, b); this.tunnel(prop, r, a, b); this.rails(prop, r, a, b); } this.landmarks(prop, key); this.paved(road, cx, cz); for (const q of this.w.ramps || []) if (Math.floor(q.x / CS) === cx && Math.floor(q.z / CS) === cz) this.ramp(prop, q); if (this.towns) this.towns.build(key, this, bld, prop);
     return { cx, cz, o: this.o, road: road.pack(), side: side.pack(), prop: prop.pack(), bld: bld.pack(), lamps: new Float32Array(this.lamps), solids: new Float32Array(this.solids), trees: this.trees(cx, cz) };
   }
   ribbon(m, r, a, b) {
@@ -85,7 +87,7 @@ export class Builder {
     const put = (x, z, kind, s, sink = .15, turn = -1) => { const l = MODELS[kind], mo = l[R() * l.length | 0], y = W.surface(x, z).y - sink; u32[0] = 0; const pk = (mo | ((turn < 0 ? R() * 255 | 0 : Math.round(((turn / 6.2831853) % 1 + 1) % 1 * 255)) << 5) | ((clamp(s / 2, 0, 1) * 255 | 0) << 13) | ((R() * 255 | 0) << 21)) >>> 0; out.push(x, y, z, pk); };
     const step = 5.2, n = Math.floor(CS / step); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const x = ox + (i + R()) * step, z = oz + (j + R()) * step, q = R(), q2 = R(); if (Math.abs(x) > 8150 || Math.abs(z) > 8150) continue; const [fo, lush, field] = this.map('a', x, z); if (fo < .06 && q > (this.sparse(x, z))) continue; const y = W.ground(x, z); if (y < 1.4) continue; const m = W.near(x, z, 14), d = m ? Math.abs(m.u) - m.r.hw - m.r.sh : 99; if (d < 2.2 || W.pads.length && W.pad(x, z, 3) || this.blocked(x, z, 1.8) || this.inLake(x, z, y)) continue;
-      const s = Math.hypot(W.ground(x + 3, z) - W.ground(x - 3, z), W.ground(x, z + 3) - W.ground(x, z - 3)) / 6; if (s > 1.15 || field > .3) continue; const reg = this.region(x, z), den = fo * (d < 8 ? .75 : 1); if (m && d < 10 && m.r.reg === 13) { const sw = this.side(m.r)[m.u > 0 ? 1 : 0].snow; if (sw && sw[m.i]) continue; } const kind = this.kind(reg, x, z, y, q2, d); if (!kind) continue;
+      const s = Math.hypot(W.ground(x + 3, z) - W.ground(x - 3, z), W.ground(x, z + 3) - W.ground(x, z - 3)) / 6; if (s > 1.15 || field > .3 || this.railCell.size && this.onRail(x, z, 7.5)) continue; const reg = this.region(x, z), den = fo * (d < 8 ? .75 : 1); if (m && d < 10 && m.r.reg === 13) { const sw = this.side(m.r)[m.u > 0 ? 1 : 0].snow; if (sw && sw[m.i]) continue; } const kind = this.kind(reg, x, z, y, q2, d); if (!kind) continue;
       if (kind === 'cactus') { if (d > 3 && s < .5) put(x, z, 'cactus', .62 + R() * .6, .1); continue; } if (kind === 'palm') { if (d > 3 && q2 < .5) put(x, z, 'palm', .75 + R() * .4, .2); continue; } if (kind === 'cypress') { if (d > 3) put(x, z, 'cypress', .7 + R() * .5, .2); continue; } if (kind === 'bamboo') { if (d > 2.4 && q < .75) put(x, z, 'bamboo', .8 + R() * .4, .2); continue; } if (kind === 'redwood') { if (q < den * .075 && d > 3.4) put(x, z, kind, .8 + R() * .5, .6); else if (q > .82) put(x, z, 'fern', .9 + R() * .9, .05); continue; }
       if (q < den * (kind === 'cedar' ? .62 : .42) && d > (kind === 'cedar' ? 2.6 : 3)) put(x, z, kind, kind === 'cedar' ? .62 + R() * .62 : .7 + R() * .55, .25); else if (q > 1 - fo * .30) put(x, z, R() < .6 ? 'bush' : 'fern', .8 + R() * .9, .06);
     }
@@ -107,6 +109,8 @@ export class Builder {
     const W = this.w; for (const [r, a, b] of this.byCell.get((cx + 64) * 256 + cz + 64) || []) { const half = r.hw + r.sh, palm = /Palm Coast|Coconut|Plains/.test(r.name), cyp = /Cipressi/.test(r.name) ? 1 : /Bianca|Vigna|Colle|Lago/.test(r.name) ? .35 : 0, bam = r.reg <= 1 || r.reg === 4, oc = /Ocean Road/.test(r.name); if (!palm && !cyp && !bam && !oc) continue; const ev = palm ? 6 : oc ? 8 : cyp ? 4 : 2;
       for (let i = a; i < b; i++) { if (i % ev || r.kind[i]) continue; const rg = palm || oc ? this.region(r.x[i], r.z[i]) : ''; for (const s of [-1, 1]) { const run = vnoise(r.s[i] / (bam ? 70 : 190), r.id * 3.7 + s * 5.1, 8); if (cyp && run > cyp + .1 && cyp < 1 || bam && run < .80 || (palm || oc) && run < .25) continue; const n = bam ? 3 : 1; for (let q = 0; q < n; q++) { const u = s * (half + (bam ? 2.2 + q * 2.1 + R() * 1.2 : palm || oc ? 3.2 + R() * 1.6 : 2.4 + R() * .3)), x = r.x[i] - r.tz[i] * u + (R() - .5) * (bam ? 1.6 : .5), z = r.z[i] + r.tx[i] * u + (R() - .5) * (bam ? 1.6 : .5), m = W.near(x, z, 14); if (m && Math.abs(m.u) < m.r.hw + m.r.sh + 1.8 || W.pads.length && W.pad(x, z, 3) || this.blocked(x, z, 1.5) || Math.abs(W.ground(x, z) - w_deck(r, i, s * half)) > 4.5 || W.ground(x, z) < 1.2) continue; if (bam && this.side(r)[(s + 1) / 2].wall[i] > .1) continue; put(x, z, palm || oc ? 'palm' : cyp ? 'cypress' : 'bamboo', palm || oc ? .74 + R() * .42 : cyp ? .74 + R() * .4 : .85 + R() * .4, .25); } } } }
   }
+  // room for the trains
+  onRail(x, z, m) { const r = this.w.rail; if (!r || x < -2900 || x > -1200 || z < -1500 || z > 2500) return false; const l = this.railCell.get(this.key(x, z)); for (const d of [-CS, 0, CS]) for (const e of [-CS, 0, CS]) for (const [a, b] of this.railCell.get(this.key(x + d, z + e)) || []) for (let i = a; i <= b; i += 3) if (Math.hypot(r.x[i] - x, r.z[i] - z) < m) return true; return false; }
   inLake(x, z, y) { const l = this.w.meta.lake; return y < l.y + .8 && Math.hypot(x / 1000 - l.c[0], z / 1000 - l.c[1]) < 1.6; }
   blocked(x, z, m) { if (!this.towns) return false; for (const b of this.towns.hash.get(Math.floor(x / 64) * 4096 + Math.floor(z / 64)) || []) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.X[0] + dz * b.X[1]) < b.hw + m && Math.abs(dx * b.Z[0] + dz * b.Z[1]) < b.hd + m + 2) return true; } return false; }
   region(x, z) { let b = 0, bd = 1e9; const wx = x / 1000 + (vnoise(x / 700, z / 700, 1) - .5) * .5, wz = z / 1000 + (vnoise(x / 700, z / 700, 2) - .5) * .5; for (const c of this.w.meta.regions) { const d = Math.hypot(wx - c[1], wz - c[2]) / c[3]; if (d < bd) { bd = d; b = c[0]; } } return b; }
@@ -116,5 +120,5 @@ export class Builder {
       case 'redwood': return 'redwood'; case 'cliff': case 'ocean': return q < .8 ? 'pine' : 'bush'; case 'vine': return q < .12 ? 'cypress' : q < .4 ? 'pine' : 'broad'; case 'palm': return q < .75 ? 'palm' : 'broad'; case 'bazaar': return q < .4 ? 'palm' : 'broad'; case 'ghat': return q < .7 ? 'broad' : 'pine'; case 'city': case 'port': return q < .7 ? 'broad' : 'cherry'; case 'salt': return null; case 'desert': case 'canyon': return q < .14 ? 'cactus' : q < .5 ? 'bush' : null; default: return 'broad'; }
   }
 }
-Object.assign(Builder.prototype, roadside, marks);
+Object.assign(Builder.prototype, roadside, marks, railWork);
 function w_deck(r, i, u) { const e = r.e[i], c = Math.max(-r.hw - .4, Math.min(r.hw + .4, u)); return r.y[i] - e * u - .017 * Math.abs(c) * (1 - Math.min(1, Math.abs(e) * 16)); }

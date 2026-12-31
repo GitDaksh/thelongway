@@ -3,6 +3,7 @@ import { APRON } from './data.js';
 import { Mesh } from './mesh.js';
 import { roadside, TOWN, PAVE } from './roadside.js';
 import { planSigns } from './signs.js';
+import { marks, planMarks } from './marks.js';
 // Builds the world in 256 m squares: road surface, verges, rails, walls, posts, wires and the list of trees.
 export const CS = 256;
 export const L = { grass: 0, forest: 1, rockA: 2, rockB: 3, gravel: 4, dirt: 5, snow: 6, sand: 7, salt: 8, litter: 9, concrete: 10, rockC: 11, plain: 12, metal: 13, wood: 14, stone: 15 };
@@ -13,7 +14,7 @@ export const markOf = r => r.cls === 'gravel' || r.cls === 'dirt' ? 0 : r.cls ==
 export const surfOf = r => r.cls === 'gravel' ? 1 : r.cls === 'dirt' ? 2 : 0;
 export class Builder {
   constructor(world, maps) {
-    this.w = world; this.maps = maps; this.info = new Map(); this.byCell = new Map(); this.lamps = []; this.solids = []; this.signAt = planSigns(world).at;
+    this.w = world; this.maps = maps; this.info = new Map(); this.byCell = new Map(); this.lamps = []; this.solids = []; this.signAt = planSigns(world).at; this.marks = planMarks(world);
     for (const r of world.roads) { let a = 0, key = this.key(r.x[0], r.z[0]); for (let i = 1; i <= r.n - 1; i++) { const k = i < r.n - 1 ? this.key(r.x[i], r.z[i]) : -1; if (k !== key) { this.put(key, r, a, Math.min(i, r.n - 1)); a = i; key = k; } } }
   }
   key(x, z) { return (Math.floor(x / CS) + 64) * 256 + Math.floor(z / CS) + 64; }
@@ -27,7 +28,8 @@ export class Builder {
       for (let i = 0; i < n; i++) { const nx = -r.tz[i] * s, nz = r.tx[i] * s, y = r.y[i] - r.e[i] * s * half, g = (d => w.ground(r.x[i] + nx * (half + d), r.z[i] + nz * (half + d))); drop[i] = y - Math.min(g(6), g(9)); rise[i] = g(3.6) - y; }
       const run = (f, grow, min) => { const a = new Uint8Array(n); for (let i = 0; i < n; i++) if (f(i)) for (let j = Math.max(0, i - grow); j <= Math.min(n - 1, i + grow); j++) a[j] = 1; let s0 = -1; for (let i = 0; i <= n; i++) { if (i < n && a[i] && !r.kind[i]) { if (s0 < 0) s0 = i; } else if (s0 >= 0) { if (i - s0 < min) a.fill(0, s0, i); s0 = -1; } else if (i < n) a[i] = 0; } return a; };
       if (hard) { const a = run(i => drop[i] > 2.1, 6, 10); for (let i = 0; i < n; i++) if (shut[i]) a[i] = 0; rail.set(a); const b = run(i => rise[i] > .9 && !a[i], 3, 12); for (let i = 0; i < n; i++) if (shut[i]) b[i] = 0; for (let i = 0; i < n; i++) if (b[i] && !a[i]) wall[i] = clamp(rise[i] * .8, .5, 2.4); const t = wall.slice(); for (let i = 0; i < n; i++) if (wall[i]) { let q = 0, c = 0; for (let j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) if (t[j]) { q += t[j]; c++; } wall[i] = q / c * Math.min(1, Math.min(this.gap(t, i, -1), this.gap(t, i, 1)) / 4 + .3); } }
-      return { rail, wall, drop, rise, shut, pave };
+      let snow = null; if (r.reg === 13 && hard) { snow = new Float32Array(n); for (let i = 0; i < n; i++) if (!r.kind[i] && !shut[i]) snow[i] = smooth(760, 880, r.y[i]) * (1.5 + 3.4 * vnoise(r.s[i] / 85, r.id + s, 17)); for (let i = 0; i < n; i++) if (snow[i]) { let e = 9; for (let j = 1; j < 9; j++) if (!snow[i - j] || !snow[i + j]) { e = j; break; } snow[i] = snow[i] * Math.min(1, e / 8) < .35 ? 0 : snow[i] * Math.min(1, e / 8); if (snow[i]) rail[i] = wall[i] = 0; } }
+      return { rail, wall, drop, rise, shut, pave, snow };
     }); if (r.cls === 'exp') { const med = new Uint8Array(r.n).fill(1); for (let i = 0; i < r.n; i++) if (w.over(r, i, r.x[i], r.z[i], r.y[i], 1.5)) for (let j = i - 5; j <= i + 5; j++) med[(j + r.n) % r.n] = 0; o.med = med; } this.info.set(r.id, o); return o;
   }
   gap(a, i, d) { let k = 0; while (k < 5 && a[i + d * k]) k++; return k; }
@@ -37,8 +39,8 @@ export class Builder {
   build(cx, cz) {
     const list = this.byCell.get((cx + 64) * 256 + cz + 64) || [], ox = cx * CS, oz = cz * CS, w = this.w; let oy = Math.round(w.ground(ox + CS / 2, oz + CS / 2)); if (list.length) oy = Math.round(list[0][0].y[list[0][1]]);
     const road = new Mesh(2048), side = new Mesh(4096), prop = new Mesh(2048), bld = new Mesh(1024); this.o = [ox, oy, oz]; this.lamps = []; this.solids = []; const key = (cx + 64) * 256 + cz + 64;
-    for (const [r, a, b] of list) { this.ribbon(road, r, a, b); const tw = TOWN.test(r.cls); if (tw) this.street(prop, r, a, b); else { this.verge(side, r, a, b); this.dress(prop, r, a, b); this.country(prop, r, a, b); } this.tunnel(prop, r, a, b); this.bridge(prop, r, a, b); if (r.cls === 'exp') this.express(prop, r, a, b); this.signs(prop, r, a, b); }
-    this.paved(road, cx, cz); for (const q of this.w.ramps || []) if (Math.floor(q.x / CS) === cx && Math.floor(q.z / CS) === cz) this.ramp(prop, q); if (this.towns) this.towns.build(key, this, bld, prop);
+    for (const [r, a, b] of list) { this.ribbon(road, r, a, b); const tw = TOWN.test(r.cls); if (tw) this.street(prop, r, a, b); else { this.verge(side, r, a, b); this.dress(prop, r, a, b); this.country(prop, r, a, b); } this.tunnel(prop, r, a, b); this.bridge(prop, r, a, b); this.span(prop, r, a, b, 0); this.snowwalls(prop, r, a, b); this.strings(prop, r, a, b); if (r.cls === 'exp') this.express(prop, r, a, b); this.signs(prop, r, a, b); }
+    this.landmarks(prop, key); this.paved(road, cx, cz); for (const q of this.w.ramps || []) if (Math.floor(q.x / CS) === cx && Math.floor(q.z / CS) === cz) this.ramp(prop, q); if (this.towns) this.towns.build(key, this, bld, prop);
     return { cx, cz, o: this.o, road: road.pack(), side: side.pack(), prop: prop.pack(), bld: bld.pack(), lamps: new Float32Array(this.lamps), solids: new Float32Array(this.solids), trees: this.trees(cx, cz) };
   }
   ribbon(m, r, a, b) {
@@ -83,7 +85,7 @@ export class Builder {
     const put = (x, z, kind, s, sink = .15, turn = -1) => { const l = MODELS[kind], mo = l[R() * l.length | 0], y = W.surface(x, z).y - sink; u32[0] = 0; const pk = (mo | ((turn < 0 ? R() * 255 | 0 : Math.round(((turn / 6.2831853) % 1 + 1) % 1 * 255)) << 5) | ((clamp(s / 2, 0, 1) * 255 | 0) << 13) | ((R() * 255 | 0) << 21)) >>> 0; out.push(x, y, z, pk); };
     const step = 5.2, n = Math.floor(CS / step); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const x = ox + (i + R()) * step, z = oz + (j + R()) * step, q = R(), q2 = R(); if (Math.abs(x) > 8150 || Math.abs(z) > 8150) continue; const [fo, lush, field] = this.map('a', x, z); if (fo < .06 && q > (this.sparse(x, z))) continue; const y = W.ground(x, z); if (y < 1.4) continue; const m = W.near(x, z, 14), d = m ? Math.abs(m.u) - m.r.hw - m.r.sh : 99; if (d < 2.2 || W.pads.length && W.pad(x, z, 3) || this.blocked(x, z, 1.8) || this.inLake(x, z, y)) continue;
-      const s = Math.hypot(W.ground(x + 3, z) - W.ground(x - 3, z), W.ground(x, z + 3) - W.ground(x, z - 3)) / 6; if (s > 1.15 || field > .3) continue; const reg = this.region(x, z), den = fo * (d < 8 ? .75 : 1); const kind = this.kind(reg, x, z, y, q2, d); if (!kind) continue;
+      const s = Math.hypot(W.ground(x + 3, z) - W.ground(x - 3, z), W.ground(x, z + 3) - W.ground(x, z - 3)) / 6; if (s > 1.15 || field > .3) continue; const reg = this.region(x, z), den = fo * (d < 8 ? .75 : 1); if (m && d < 10 && m.r.reg === 13) { const sw = this.side(m.r)[m.u > 0 ? 1 : 0].snow; if (sw && sw[m.i]) continue; } const kind = this.kind(reg, x, z, y, q2, d); if (!kind) continue;
       if (kind === 'cactus') { if (d > 3 && s < .5) put(x, z, 'cactus', .62 + R() * .6, .1); continue; } if (kind === 'palm') { if (d > 3 && q2 < .5) put(x, z, 'palm', .75 + R() * .4, .2); continue; } if (kind === 'cypress') { if (d > 3) put(x, z, 'cypress', .7 + R() * .5, .2); continue; } if (kind === 'bamboo') { if (d > 2.4 && q < .75) put(x, z, 'bamboo', .8 + R() * .4, .2); continue; } if (kind === 'redwood') { if (q < den * .075 && d > 3.4) put(x, z, kind, .8 + R() * .5, .6); else if (q > .82) put(x, z, 'fern', .9 + R() * .9, .05); continue; }
       if (q < den * (kind === 'cedar' ? .62 : .42) && d > (kind === 'cedar' ? 2.6 : 3)) put(x, z, kind, kind === 'cedar' ? .62 + R() * .62 : .7 + R() * .55, .25); else if (q > 1 - fo * .30) put(x, z, R() < .6 ? 'bush' : 'fern', .8 + R() * .9, .06);
     }
@@ -114,5 +116,5 @@ export class Builder {
       case 'redwood': return 'redwood'; case 'cliff': case 'ocean': return q < .8 ? 'pine' : 'bush'; case 'vine': return q < .12 ? 'cypress' : q < .4 ? 'pine' : 'broad'; case 'palm': return q < .75 ? 'palm' : 'broad'; case 'bazaar': return q < .4 ? 'palm' : 'broad'; case 'ghat': return q < .7 ? 'broad' : 'pine'; case 'city': case 'port': return q < .7 ? 'broad' : 'cherry'; case 'salt': return null; case 'desert': case 'canyon': return q < .14 ? 'cactus' : q < .5 ? 'bush' : null; default: return 'broad'; }
   }
 }
-Object.assign(Builder.prototype, roadside);
+Object.assign(Builder.prototype, roadside, marks);
 function w_deck(r, i, u) { const e = r.e[i], c = Math.max(-r.hw - .4, Math.min(r.hw + .4, u)); return r.y[i] - e * u - .017 * Math.abs(c) * (1 - Math.min(1, Math.abs(e) * 16)); }

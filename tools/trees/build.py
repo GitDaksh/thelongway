@@ -40,9 +40,9 @@ def drawn():
         g = r.uniform(.55, 1.2); d.line(pt, fill=(int(52 * g), int(80 * g), int(38 * g), 255), width=max(2, int(w)), joint='curve')
         if lev < 3:
             for i in range(1, n + 1):
-                for sg in (-1, 1): sprig(*pt[i], a + sg * r.uniform(.35, .75), L * r.uniform(.34, .5), w * .72, lev + 1)
-    for k in range(9): sprig(N * (.5 + .025 * (k - 4)), N * .99, (k - 4) * .085, N * r.uniform(.62, .84), 15, 0)
-    finish(im.resize((512, 512), Image.LANCZOS), 'cypress', .55)
+                for sg in (-1, 1): sprig(*pt[i], a + sg * r.uniform(.30, .62), L * r.uniform(.30, .44) * (1.25 - .16 * i), w * .74, lev + 1)
+    for k in range(5): sprig(N * .5 + (k - 2) * 26, N * .99 - abs(k - 2) * 70, (k - 2) * .13, N * (.74 - .10 * abs(k - 2)), 17, 0)
+    finish(fit(im), 'cypress', .62)
     finish(fit(Image.open(TW + 'beech0.png').convert('RGBA')), 'tea', .50); finish(fit(Image.open(RAW + 'leaves/ash.png').convert('RGBA')), 'bamboo', .62)
     # skins: colour, normal, roughness; they repeat both ways
     n = 512; u, v = np.meshgrid(np.arange(n) / n, np.arange(n) / n); R2 = np.random.default_rng(9); ns = gaussian_filter(R2.normal(0, 1, (n, n)), 5, mode='wrap') * 9; nf = gaussian_filter(R2.normal(0, 1, (n, n)), 1.2, mode='wrap') * 2.2
@@ -95,7 +95,7 @@ def palm(seed, H=11, n=24, L=4.1):
     t.bark = len(BARK) + 1; t.puff = (0, H - 1.2, 0); t.frond = (.30, 7, .50); return t
 def cypress(seed, H=11, R=.95):
     t = Tree(seed); t.limb((0, -.3, 0), (0, 1, 0), H * .96, .15, .02, 8, .006); n = 330
-    for i in range(n): h = ((i + .5) / n) ** .86; a = i * 2.39996; w = R * min(1, (h * 7 + .25)) * (1 - h ** 2.6) ** .62 * t.u(.62, 1.0); p = np.array([math.cos(a) * w, .25 + h * (H - 1.1), math.sin(a) * w]); t.twig(p, (math.cos(a) * .22, 1, math.sin(a) * .22), 1.15 * t.u(.8, 1.15) * (1 - .35 * h), (17,))
+    for i in range(n): h = ((i + .5) / n) ** .86; a = i * 2.39996; w = R * min(1, (h * 7 + .25)) * (1 - h ** 2.6) ** .62 * t.u(.62, 1.0); p = np.array([math.cos(a) * w, .25 + h * (H - 1.1), math.sin(a) * w]); t.twig(p, (math.cos(a) * .22, 1, math.sin(a) * .22), 1.35 * t.u(.8, 1.15) * (1 - .35 * h), (17,))
     t.bark = 1; t.puff = (0, H * .4, 0); return t
 def cactus(seed, H=5.2, arms=3):
     t = Tree(seed); r = .26; P, D, R = t.limb((0, -.3, 0), (0, 1, 0), H, r, r * .86, 9, .008); t.br.append((np.array([P[-1], P[-1] + D[-1] * .12, P[-1] + D[-1] * .2, P[-1] + D[-1] * .23]), np.array([r * .86, r * .72, r * .42, .01])))
@@ -153,11 +153,11 @@ def mesh(t, lod):
     V = np.array(V, np.float32); NN = np.clip(np.array(NN) * 127, -127, 127).astype(np.int8); UV = (np.clip(np.array(UV), 0, 1) * 65535).astype(np.uint16); EX = np.array(EX, np.uint8); b = np.zeros(len(V), dtype=[('p', '<f4', 3), ('n', 'i1', 4), ('u', '<u2', 2), ('e', 'u1', 4)]); b['p'] = V; b['n'] = NN; b['u'] = UV; b['e'] = EX; return b, np.array(IB, np.uint32), np.array(IL, np.uint32), float(H), float(Rm)
 def models():
     return [
-        ('cedar', cedar(1, 23, 3.5)), ('cedar', cedar(2, 19, 3.1, .12)), ('cedar', cedar(3, 26, 3.6, .3)), ('cherry', round_tree(4, 7.6, 5.6, 1.6, 5, (4, 5, 6), 1, .25, 1.0)), ('cherry', round_tree(5, 6.6, 5.0, 1.4, 5, (4, 5, 6), 1, .21, .95)), ('cherry', round_tree(6, 8.4, 6.2, 1.9, 6, (4, 5, 6), 1, .29, 1.05)),
-        ('broad', round_tree(7, 11, 5.6, 2.6, 5, (7, 8), 3, .26, 1.15, dens=.95)), ('broad', round_tree(8, 9, 4.8, 2.0, 5, (7, 8, 12), 3, .21, 1.05)), ('maple', round_tree(9, 8, 4.8, 1.7, 5, (9, 10), 3, .19, 1.0)), ('maple', round_tree(10, 6.4, 4.2, 1.3, 5, (9, 10), 3, .16, .95)),
+        ('cedar', cedar(1, 23, 3.5)), ('cedar', cedar(2, 19, 3.1, .12)), ('cedar', cedar(3, 26, 3.6, .3)), ('cherry', round_tree(4, 7.6, 5.6, 1.6, 5, (4, 5, 6), 1, .21, 1.12, dens=2.1)), ('cherry', round_tree(5, 6.6, 5.0, 1.4, 5, (4, 5, 6), 1, .18, 1.06, dens=2.1)), ('cherry', round_tree(6, 8.4, 6.2, 1.9, 6, (4, 5, 6), 1, .24, 1.16, dens=1.9)),
+        ('broad', round_tree(7, 11, 5.6, 2.6, 5, (7, 8), 3, .24, 1.25, dens=1.6)), ('broad', round_tree(8, 9, 4.8, 2.0, 5, (7, 8, 12), 3, .19, 1.15, dens=1.7)), ('maple', round_tree(9, 8, 4.8, 1.7, 5, (9, 10), 3, .17, 1.1, dens=1.7)), ('maple', round_tree(10, 6.4, 4.2, 1.3, 5, (9, 10), 3, .14, 1.05, dens=1.7)),
         ('pine', round_tree(11, 13, 5.2, 7.5, 5, (3,), 2, .27, 1.25, flat=.75, depth=2, dens=1.9)), ('pine', round_tree(12, 10, 4.6, 4.8, 5, (3,), 2, .23, 1.2, flat=.7, depth=2, dens=1.9)), ('redwood', cedar(13, 68, 7.5, .38, (1, 2), 4, 1.9, .62, .5, 3.4)), ('redwood', cedar(14, 54, 6.4, .33, (1, 2), 4, 1.45, .62, .5, 3.1)),
         ('bush', bush(15, 1.3, 1.0, (7, 8, 12))), ('bush', bush(16, .8, .8, (8, 12), .6, 20)), ('fern', bush(17, .7, .7, (13,), .8, 14)),
-        ('palm', palm(21, 11.5)), ('palm', palm(22, 8.2, 21, 3.7)), ('cypress', cypress(23)), ('cactus', cactus(24)), ('tea', hedge(25)), ('vine', vine(26)), ('bamboo', bamboo(27))]
+        ('palm', palm(21, 11.5)), ('palm', palm(22, 8.2, 21, 3.7)), ('cypress', cypress(23, 11, .92)), ('cactus', cactus(24)), ('tea', hedge(25)), ('vine', vine(26)), ('bamboo', bamboo(27))]
 def main():
     if '--mesh' not in sys.argv and '--drawn' not in sys.argv: pictures()
     if '--drawn' in sys.argv: drawn()

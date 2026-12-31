@@ -46,7 +46,7 @@ fn litM(p: vec3f, rr: f32, m: Med, d: vec3f, sd: vec3f, E: vec3f) -> vec3f { let
 fn march(d: vec3f, r: f32, Lmax: f32, N: f32) -> array<vec3f, 2> { let mu = d.y; let tg = raySphere(r, mu, RG); let tt = raySphere(r, mu, RT); let L = min(Lmax, select(tt, tg, tg > 0.)); var tr = vec3f(1.); var l = vec3f(0.); var pt = 0.;
  for (var i = 0.; i < N; i += 1.) { let t1 = sq((i + 1.) / N) * L; let t = mix(pt, t1, .4); let dt = t1 - pt; pt = t1; let p = vec3f(0., r, 0.) + d * t; let rr = length(p); let m = medium(max(0., rr - RG)); let st = exp(-m.ext * dt);
   let sI = litM(p, rr, m, d, F.sun.xyz, F.sunE.rgb) + litM(p, rr, m, d, F.moon.xyz, F.moonE.rgb) + m.sca * F.air.y * .02; l += tr * (sI - sI * st) / m.ext; tr *= st; }
- if (tg > 0. && tg <= Lmax) { let p = vec3f(0., r, 0.) + d * tg; let up = normalize(p); l += tr * F.sunE.rgb * textureSampleLevel(T, S, tUV(RG, dot(up, F.sun.xyz)), 0.).rgb * sat(dot(up, F.sun.xyz)) * .12 / PI; }
+ if (tg > 0. && Lmax > 1e5) { let p = vec3f(0., r, 0.) + d * tg; let up = normalize(p); l += tr * F.sunE.rgb * textureSampleLevel(T, S, tUV(RG, dot(up, F.sun.xyz)), 0.).rgb * sat(dot(up, F.sun.xyz)) * .12 / PI; }
  return array<vec3f, 2>(l, tr); }
 `);
 const VIEW = `#include "frame"

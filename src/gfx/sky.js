@@ -184,7 +184,7 @@ export class Sky {
     let c = enc.beginComputePass({ label: 'sky', timestampWrites: T.w('sky') }); const d = (p, b, x, y, z = 1) => { c.setPipeline(p.p); c.setBindGroup(1, b); c.dispatchWorkgroups(x, y, z); };
     c.setBindGroup(0, this.bg0);
     if (first || this.airOld !== this.airKey) { d(this.p.trans, this.b.trans, 32, 8); d(this.p.multi, this.b.multi, 4, 4); this.airOld = this.airKey; }
-    d(this.p.view, this.b.view, 32, 18); d(this.p.ap, this.b.ap, 8, 8, 8);
+    if (first || full || this.k % 3 === 0) d(this.p.view, this.b.view, 32, 18); d(this.p.ap, this.b.ap, 8, 8, 8);
     if (first) { c.setPipeline(this.p.noise.p); c.setBindGroup(0, this.b.noise); const n = this.noise.width / 4; c.dispatchWorkgroups(n, n, n); c.setBindGroup(0, this.bg0); this.once = true; }
     const cnt = first || full ? this.tiles : 1; const w = Math.ceil(this.tsz / 8); c.setPipeline(this.p.dome.p);
     for (let i = 0; i < cnt; i++) { const j = this.k % this.tiles; const [x, y] = this.order[j]; G.queue.writeBuffer(this.tu[j], 0, new Float32Array([x * this.tsz, y * this.tsz, this.domeN, (this.k / this.tiles | 0) % 8])); c.setBindGroup(1, this.b.dome[j]); c.dispatchWorkgroups(w, w); this.k++; }

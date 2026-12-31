@@ -3,7 +3,8 @@
 const BIG = [[.56, .46], [.66, .45], [.8, .42], [.8, .46], [.8, .5], [.8, .55], [.8, .6], [.8, .66], [.8, .74], [.9, .78], [1, .8], [1, .9], [1, 1]], SMALL = [[.7, .6], [.85, .56], [1, .5], [1, .55], [1, .6], [1, .66], [1, .72], [1, .8], [1, .88], [1, 1]];
 export class Auto {
   constructor(R, Q) { this.R = R; this.on = !Q.has('scale') && !Q.has('fix'); this.t = 0; this.slow = 0; this.fast = 0; this.avg = 16; const big = R.canvas.clientWidth * (window.devicePixelRatio || 1) > 2000; this.S = big ? BIG : SMALL; R.q.out = Q.has('out') ? +Q.get('out') : big ? .8 : 1; if (this.on) { let k = 4; try { k = +(localStorage.getItem('tlw-res2') ?? 4); } catch (e) { } this.k = Math.max(0, Math.min(this.S.length - 1, Number.isFinite(k) ? k | 0 : 4)); this.use(); } this.max = this.S.length - 1; }
-  use() { const [o, k] = this.S[this.k]; this.R.q.out = o; this.R.q.scale = k; }
+  // the reserve steps also thin out far leaves and grass a little and refresh distant shadows less often
+  use() { const [o, k] = this.S[this.k], q = this.R.q, l = this.k < 2 ? 2 - this.k : 0; q.out = o; q.scale = k; q.trees = [1, .82, .66][l]; q.grass = [1, .8, .6][l]; [[1, 2, 3, 8], [1, 3, 4, 12], [1, 3, 6, 16]][l].forEach((n, i) => { if (this.R.cas && this.R.cas[i]) this.R.cas[i].every = n; }); }
   step(raw) {
     if (!this.on) return; const R = this.R; this.t += raw; this.avg += (Math.min(raw, 60) - this.avg) * .04; const g = R.T.on ? R.T.last : 0; if (this.seen !== R.T.seq) { this.seen = R.T.seq; this.g = this.g === undefined ? g : this.g * .8 + g * .2; } if (this.t < 2500 || this.wait > 0 && (this.wait -= raw) > 0) return;
     const load = R.T.on && this.g ? this.g : this.avg > 17.6 ? 17 : 11, tgt = this.target || 13.8; // milliseconds of graphics work per frame

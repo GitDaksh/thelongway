@@ -142,7 +142,7 @@ export const SSR = `#include "frame"
 #include "ssr"
 ` + FSV + `
 @fragment fn fs(v: FS) -> @location(0) vec4f { let p = min(vec2i(v.p.xy) * 2, vec2i(F.res.xy) - 1); let g = textureLoad(RN, p, 0); if (g.z > .36) { return vec4f(0.); } let d = textureLoad(DP, p, 0); if (d <= 0. || g.w > .5) { return vec4f(0.); } let P = clipToP((vec2f(p) + .5) * F.res.zw, d); let z = F.cam.w / d; if (z > 220.) { return vec4f(0.); } let N = octD(g.xy); let V = normalize(P); let h = hash33(vec3f(v.p.xy, F.time.z % 64.)) - .5; var R = reflect(V, N); R = normalize(R + h * g.z * g.z * 1.1); if (dot(R, N) < .02) { return vec4f(0.); }
- let r = ssr(P + N * (.01 + z * .0015), R, h.x + .5, 22, min(90., 8. + z * 3.), smoothstep(.05, .30, g.z)); return vec4f(r.rgb * r.a, r.a) * smoothstep(.36, .26, g.z); }`;
+ let r = ssr(P + N * (.01 + z * .0015), R, h.x + .5, 24, min(150., 26. + z * 6.), smoothstep(.05, .30, g.z)); return vec4f(r.rgb * r.a, r.a) * smoothstep(.36, .26, g.z); }`;
 // once per small pixel: how it moved, and which colours its surroundings allow
 export const PREP = `#include "frame"
 @group(1) @binding(0) var C: texture_2d<f32>;

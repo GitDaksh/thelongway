@@ -7,7 +7,7 @@
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-style:italic;src:url(fonts/barlow-condensed-latin-700-italic.woff2) format("woff2");font-display:swap}
 :root{--ink:#fff;--dim:rgba(255,255,255,.72);--accent:#ff4a3d;--gold:#ffb12b;--panel:rgba(12,15,21,.86);--line:rgba(255,255,255,.14)}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:#0b0d12;color:var(--ink);overflow:hidden;font:500 15px/1.4 "Barlow",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-font-smoothing:antialiased}
-#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;outline:none}#ui{position:fixed;inset:0;pointer-events:none}
+html,body,#gl{filter:none!important}#gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;outline:none}#ui{position:fixed;inset:0;pointer-events:none}
 kbd{font:600 14px/1 "Barlow",sans-serif;display:inline-block;min-width:26px;padding:6px 8px;border-radius:6px;background:#fff;color:#11141a;text-align:center;box-shadow:0 2px 0 rgba(0,0,0,.45)}
 .hud{position:absolute;inset:0;transition:opacity .3s;text-shadow:0 1px 6px rgba(0,0,0,.55)}.hud.off{opacity:0}
 .speed{position:absolute;right:26px;bottom:14px;width:190px;height:190px}.speed canvas{width:190px;height:190px;position:absolute;inset:0;filter:drop-shadow(0 1px 4px rgba(0,0,0,.5))}

@@ -58,6 +58,13 @@ export class Renderer {
     b.post = [0, 1].map(i => group(L.post, this.hist[i], this.bloom[0], this.pv, this.black, this.ex, S.lin, this.noise, S.rep, this.postU)); for (const t of this.things) t.bind && t.bind(this);
   }
   setCamera(c) { Object.assign(this.cam, c); }
+  // n = how many pictures are already in the average; 0 switches back to normal drawing
+  accum(n) { this.acN = n; if (!n && this.act && !this.acKeep) { this.act.destroy(); this.act = null; this.acW = 0; } if (n) this.reset = true; }
+  accumulate(enc, h) {
+    if (!this.acp) { const l = this.acl = layout('f', 'nof'); this.acp = render('average', { groups: [l], targets: [{ format: 'rgba16float', blend: { color: { srcFactor: 'constant', dstFactor: 'one-minus-constant' }, alpha: { srcFactor: 'one', dstFactor: 'zero' } } }], code: P.FSV + '@group(0) @binding(0) var T: texture_2d<f32>; @fragment fn fs(v: FS) -> @location(0) vec4f { return vec4f(textureLoad(T, vec2i(v.p.xy), 0).rgb, 1.); }' }); }
+    if (!this.acp.p) return false; if (!this.act || this.acW !== this.W || this.acH !== this.H) { this.act && this.act.destroy(); this.act = tex('average', 'rgba16float', [this.W, this.H], { rt: 1 }); this.acW = this.W; this.acH = this.H; this.acN = 1; this.acb = null; } if (!this.acb || this.acb.t !== this.hist[0]) { const S = G.samp; this.acb = { t: this.hist[0], in: [0, 1].map(i => group(this.acl, this.hist[i])), post: group(this.L.post, this.act, this.bloom[0], this.pv, this.black, this.ex, S.lin, this.noise, S.rep, this.postU) }; this.acN = Math.max(1, this.acN); this.first = 1; }
+    const k = this.first ? 1 : 1 / this.acN, r = enc.beginRenderPass({ colorAttachments: [{ view: this.act.v, loadOp: this.first ? 'clear' : 'load', storeOp: 'store' }] }); if (this.acN === 1) this.first = 1; r.setPipeline(this.acp.p); r.setBlendConstant([this.acN === 1 ? 1 : k, this.acN === 1 ? 1 : k, this.acN === 1 ? 1 : k, 1]); r.setBindGroup(0, this.acb.in[h]); r.draw(3); r.end(); this.first = 0; return true;
+  }
   // Fill the frame constants. e = everything about sky, light and weather (see world/weather.js)
   constants(e, dt) {
     const c = this.cam, asp = this.w / this.h, back = V.mul(V.norm(c.fwd), -1), R = V.norm(V.cross(c.up, back)), Up = V.cross(back, R), view = M.view(R, Up, back), proj = M.persp(c.fov, asp, c.near), vpNJ = M.mul(proj, view);
@@ -113,12 +120,12 @@ export class Renderer {
     if (!off.has('bloom')) this.bloom.forEach((t, i) => { const r = enc.beginRenderPass({ colorAttachments: [{ view: t.v, loadOp: 'clear', storeOp: 'store' }], timestampWrites: T.w('bloom') }); r.setPipeline(this.p.down.p); r.setBindGroup(0, this.bg0); r.setBindGroup(1, this.b.down[h][i]); r.draw(3); r.end(); });
     { const c = enc.beginComputePass(); c.setPipeline(this.p.ex.p); c.setBindGroup(0, this.b.ex); c.dispatchWorkgroups(1); c.end(); }
     if (!off.has('bloom')) for (let i = this.bloom.length - 2; i >= 0; i--) { const r = enc.beginRenderPass({ colorAttachments: [{ view: this.bloom[i].v, loadOp: 'load', storeOp: 'store' }], timestampWrites: T.w('bloom') }); r.setPipeline(this.p.up.p); r.setBindGroup(0, this.bg0); r.setBindGroup(1, this.b.up[i + 1]); r.draw(3); r.end(); }
-    const target = this.capture || G.ctx.getCurrentTexture(); pass('film', [target.createView()], this.b.post[h], this.p.post); T.end(enc); G.queue.submit([enc.finish()]); T.after && T.after(); this.frame++; this.reset = false; return target;
+    const avg = this.acN > 0 && this.accumulate(enc, h), target = this.capture || G.ctx.getCurrentTexture(); pass('film', [target.createView()], avg ? this.acb.post : this.b.post[h], this.p.post); T.end(enc); G.queue.submit([enc.finish()]); T.after && T.after(); this.frame++; this.reset = false; return target;
   }
   // read the finished picture back (photo mode, tests)
-  async shot() {
+  async shot(avg) {
     const t = G.device.createTexture({ size: [this.W, this.H], format: G.format, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC }), W = this.W, H = this.H, row = Math.ceil(W * 4 / 256) * 256, b = G.device.createBuffer({ size: row * H, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ }), h = (this.frame + 1) & 1, enc = G.device.createCommandEncoder();
-    const r = enc.beginRenderPass({ colorAttachments: [{ view: t.createView(), loadOp: 'clear', storeOp: 'store' }] }); r.setPipeline(this.p.post.p); r.setBindGroup(0, this.bg0); r.setBindGroup(1, this.b.post[h]); r.draw(3); r.end(); enc.copyTextureToBuffer({ texture: t }, { buffer: b, bytesPerRow: row }, [W, H]); G.queue.submit([enc.finish()]); await b.mapAsync(GPUMapMode.READ);
+    const r = enc.beginRenderPass({ colorAttachments: [{ view: t.createView(), loadOp: 'clear', storeOp: 'store' }] }); r.setPipeline(this.p.post.p); r.setBindGroup(0, this.bg0); r.setBindGroup(1, avg && this.act && this.acb ? this.acb.post : this.b.post[h]); r.draw(3); r.end(); enc.copyTextureToBuffer({ texture: t }, { buffer: b, bytesPerRow: row }, [W, H]); G.queue.submit([enc.finish()]); await b.mapAsync(GPUMapMode.READ);
     const s = new Uint8Array(b.getMappedRange()), im = new ImageData(W, H), sw = G.format.startsWith('bgra'); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * row + x * 4, k = (y * W + x) * 4; im.data[k] = s[i + (sw ? 2 : 0)]; im.data[k + 1] = s[i + 1]; im.data[k + 2] = s[i + (sw ? 0 : 2)]; im.data[k + 3] = 255; } b.unmap(); t.destroy(); b.destroy();
     const c = new OffscreenCanvas(W, H); c.getContext('2d').putImageData(im, 0, 0); return c;
   }

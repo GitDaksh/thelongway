@@ -1,4 +1,5 @@
 import { clamp, lerp, smooth } from '../core/math.js';
+import { spots, rampAt } from './spots.js';
 // The map as numbers: ground heights, roads as curves, and quick answers to "what is under this point?". Used by the game and by the builder worker.
 export const N = 4096, CELL = 4, HALF = 8192, APRON = 5;
 const gun = async (u, tick) => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); const ds = new DecompressionStream('gzip'); return new Uint8Array(await new Response(r.body.pipeThrough(ds)).arrayBuffer()); };
@@ -36,7 +37,7 @@ export class World {
   index() {
     // buckets of 32 m listing the road samples near each spot
     this.bk = new Map(); for (const r of this.roads) for (let i = 0; i < r.n; i += 2) { const cx = Math.floor(r.x[i] / 32), cz = Math.floor(r.z[i] / 32), key = cx * 4096 + cz; let l = this.bk.get(key); if (!l) this.bk.set(key, l = []); l.push(r.id, i); }
-    this.pads = this.meta.pads || []; this.join();
+    this.pads = this.meta.pads || []; this.join(); this.spots = spots(this);
   }
   // where roads meet or overlap, the smaller one takes the height of the bigger one and dips a finger's width under it
   join() {
@@ -64,10 +65,11 @@ export class World {
     return { r, i: bi, t: bestT, u: bu, s: lerp(r.s[bi], r.s[bi + 1], bestT), f: bi + bestT };
   }
   deck(r, i, t, u) { const y = lerp(r.y[i], r.y[i + 1], t), e = lerp(r.e[i], r.e[i + 1], t), c = Math.max(-r.hw - .4, Math.min(r.hw + .4, u)); return y - e * u - .017 * Math.abs(c) * (1 - Math.min(1, Math.abs(e) * 16)); }
+  deckAt(r, i, u) { return this.deck(r, Math.min(i, r.n - 2), i >= r.n - 1 ? 1 : 0, u); }
   at(r, s, u = 0) { let i = clamp(s / r.len * (r.n - 1), 0, r.n - 1.001) | 0; while (i > 0 && r.s[i] > s) i--; while (i < r.n - 2 && r.s[i + 1] < s) i++; const t = clamp((s - r.s[i]) / (r.s[i + 1] - r.s[i] || 1)), tx = lerp(r.tx[i], r.tx[i + 1], t), tz = lerp(r.tz[i], r.tz[i + 1], t); return { x: lerp(r.x[i], r.x[i + 1], t) - tz * u, z: lerp(r.z[i], r.z[i + 1], t) + tx * u, y: this.deck(r, i, t, u), tx, tz, k: r.k[i], i, t }; }
   // Where a wheel would touch: { y, on: 'road' | 'side' | 'land', road, u, s }
   surface(x, z, y) {
-    const g = this.ground(x, z), n = this.near(x, z, 16, y), pd = this.pads.length ? this.pad(x, z) : null; if (pd && (!n || Math.abs(n.u) > n.r.hw + .3) && (y === undefined || y > pd.y - 3)) return { y: pd.y, on: 'road', road: { cls: pd.p.k === 3 ? 'gravel' : 'pad' }, u: 0, s: 0, pad: pd.p }; if (!n) return { y: g, on: 'land' };
+    const g = this.ground(x, z), n = this.near(x, z, 16, y), pd = this.pads.length ? this.pad(x, z) : null; if (pd && (!n || Math.abs(n.u) > n.r.hw + .3) && (y === undefined || y > pd.y - 3)) return { y: pd.y, on: 'road', road: { cls: pd.p.k === 3 ? 'gravel' : 'pad' }, u: 0, s: 0, pad: pd.p }; if (this.ramps) { const h = rampAt(this, x, z); if (h !== null && (y === undefined || y > h - 2)) return { y: Math.max(h, g), on: 'road', road: { cls: 'pad' }, u: 0, s: 0, ramp: 1 }; } if (!n) return { y: g, on: 'land' };
     const r = n.r, half = r.hw + r.sh, au = Math.abs(n.u), kd = r.kind[n.i], town = /street|alley|avenue/.test(r.cls), over = y === undefined || y > this.deck(r, n.i, n.t, 0) - 3;
     if (au <= half + (kd ? .6 : 0) && (over || kd === 0)) return { y: this.deck(r, n.i, n.t, n.u), on: au <= r.hw + .15 ? 'road' : 'side', road: r, u: n.u, s: n.s, near: n, kind: kd };
     if (town && kd === 0 && au < half + 9 && over) { const pw = r.cls === 'avenue' ? 3.6 : r.cls === 'alley' ? .8 : 2.6; return { y: this.deck(r, n.i, n.t, Math.sign(n.u) * half) + (au < half + 9 ? .13 : 0), on: 'road', road: { cls: 'pad' }, u: n.u, s: n.s, near: n, kerb: au < half + pw }; }

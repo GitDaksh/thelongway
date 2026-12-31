@@ -3,7 +3,7 @@ import { wgsl } from '../core/gpu.js';
 wgsl('snowcov', `fn snowCov(y: f32, b: f32) -> f32 { return max(F.wx.w, smoothstep(430., 560., y) * smoothstep(.2, .5, b) * .95); }
 `);
 export const facade = (HEAD, VS) => HEAD + '#include "gbuf"\n#include "snowcov"\n' + VS + `
-fn glowOf(e: vec3f) -> vec4f { let m = max(e.r, max(e.g, max(e.b, 1e-4))); return vec4f(e / m, sat((log2(m) + 4.) / 14.)); }
+fn glowOf(e: vec3f) -> vec4f { let m = max(e.r, max(e.g, max(e.b, 1e-4))); return vec4f(e / m, sat((log2(m) + 9.) / 16.)); }
 // a simple room behind a window: walls, floor, ceiling and a piece of furniture, seen from the right angle
 fn room(p: vec2f, c: vec2f, vt: vec3f, h: vec3f, depth: f32) -> vec3f { let d = vec3f(select(-vt.x, 1e-3, abs(vt.x) < 1e-3), select(-vt.y, 1e-3, abs(vt.y) < 1e-3), -max(vt.z, .06)); let tx = (select(0., c.x, d.x > 0.) - p.x) / d.x; let ty = (select(0., c.y, d.y > 0.) - p.y) / d.y; let tz = depth / -d.z; let t = min(tx, min(ty, tz)); let q = p + d.xy * t; let z = -d.z * t; var b = mix(vec3f(.62, .55, .44), vec3f(.46, .52, .56), h.x); if (t == ty) { b = select(vec3f(.26, .19, .13), vec3f(.85), d.y > 0.); } else if (t == tx) { b *= .72; } else { let k = step(q.y, .7 + h.y * 1.3) * step(abs(q.x - c.x * (.2 + .6 * h.z)), .35 + .5 * h.x); b = mix(b, vec3f(.20, .13, .09) + .12 * h.zxy, k); } return b * (.45 + .75 * exp(-z * .22)) * (.7 + .5 * smoothstep(0., c.y, q.y)); }
 fn tile(uv: vec2f) -> vec2f { return floor(uv); }

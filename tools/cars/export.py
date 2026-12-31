@@ -16,12 +16,13 @@ def occlusion(m, all_, rays=48, far=1.1):
             else: s += w * min(1, (h[3] / far)) ** 1.5 * .5
         o[a] = min(1, s)
     return np.clip(o[inv.ravel()], .06, 1)
+from fleet11 import ALL as FL
 def main(ids):
     J = {}; jf = OUT + 'cars.json'
     if os.path.exists(jf): J = json.load(open(jf))
     J['mats'] = MATS; J.setdefault('cars', {})
     for name in ids:
-        mod = importlib.import_module(name); sp = mod.SPEC; lods = []; V = []; I = []; vo = io = 0
+        sp = FL[name] if name in FL else importlib.import_module(name).SPEC; lods = []; V = []; I = []; vo = io = 0
         for q in (1.0, .46, .24):
             car = Car(sp, q).build(); P = {k: join(*v) for k, v in car.parts.items()}; solid = join(*[m for k, m in P.items() if ':' not in k and k not in GLASS]); groups = {}
             for grp, sel in (('body', lambda k: ':' not in k and k not in GLASS), ('glass', lambda k: ':' not in k and k in GLASS), ('wf', lambda k: k.startswith('w:f')), ('wr', lambda k: k.startswith('w:r')), ('cf', lambda k: k.startswith('c:f')), ('cr', lambda k: k.startswith('c:r')), ('steer', lambda k: k.startswith('s:'))):

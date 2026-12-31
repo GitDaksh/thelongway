@@ -144,7 +144,7 @@ const SH = `
   c[0] += l * .282095; c[1] += l * .488603 * d.y; c[2] += l * .488603 * d.z; c[3] += l * .488603 * d.x; c[4] += l * 1.092548 * d.x * d.y; c[5] += l * 1.092548 * d.y * d.z; c[6] += l * .315392 * (3. * d.z * d.z - 1.); c[7] += l * 1.092548 * d.x * d.z; c[8] += l * .546274 * (d.x * d.x - d.y * d.y); }
  let k = array<f32, 9>(3.141593, 2.094395, 2.094395, 2.094395, .785398, .785398, .785398, .785398, .785398); for (var i = 0; i < 9; i++) { o[i] = vec4f(mix(c[i] * k[i], o[i].rgb, select(0., .9, o[9].x > .5)), 0.); } o[9] = vec4f(1.); }`;
 wgsl('shlight', `
-fn irradiance(n: vec3f) -> vec3f { let a = SHB[0].rgb * .282095 + (SHB[1].rgb * n.y + SHB[2].rgb * n.z + SHB[3].rgb * n.x) * .488603 + (SHB[4].rgb * n.x * n.y + SHB[5].rgb * n.y * n.z + SHB[7].rgb * n.x * n.z) * 1.092548 + SHB[6].rgb * .315392 * (3. * n.z * n.z - 1.) + SHB[8].rgb * .546274 * (n.x * n.x - n.y * n.y); return max(a, vec3f(0.)); }
+fn irradiance(n: vec3f) -> vec3f { let a = SHB[0].rgb * .282095 + (SHB[1].rgb * n.y + SHB[2].rgb * n.z + SHB[3].rgb * n.x) * .488603 + (SHB[4].rgb * n.x * n.y + SHB[5].rgb * n.y * n.z + SHB[7].rgb * n.x * n.z) * 1.092548 + SHB[6].rgb * .315392 * (3. * n.z * n.z - 1.) + SHB[8].rgb * .546274 * (n.x * n.x - n.y * n.y); return max(mix(vec3f(luma(a)), a, .76), vec3f(0.)); }
 `);
 export class Sky {
   constructor(g0, bg0) {

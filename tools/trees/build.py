@@ -127,7 +127,7 @@ def mesh(t, lod):
         for i in range(len(P)):
             a = nm(d[i]); x = nm(np.cross(a, [0, 0, 1] if abs(a[2]) < .9 else [1, 0, 0])); y = np.cross(a, x); v += 0 if i == 0 else np.linalg.norm(P[i] - P[i - 1])
             for s in range(seg + 1):
-                q = s / seg * 6.283185; o = x * math.cos(q) + y * math.sin(q); fl = 1 + (.55 * math.exp(-max(0, P[i][1]) / .35) if R[0] > .12 and P[i][1] < 1.5 else 0); V.append(P[i] + o * R[i] * fl); NN.append((*o, min(1, max(0, P[i][1]) / H * .25))); UV.append((s / seg * max(1, round(R[0] * 6.28 / .8)) / 8, v / 1.0 / 32)); EX.append((t.bark, int(255 * np.clip(.35 + .65 * np.hypot(P[i][0], P[i][2]) / Rm + (.45 if P[i][1] < H * .2 else 0), 0, 1)), 0, 128))
+                q = s / seg * 6.283185; o = x * math.cos(q) + y * math.sin(q); fl = 1 + (.55 * math.exp(-max(0, P[i][1]) / .35) if R[0] > .12 and P[i][1] < 1.5 else 0); V.append(P[i] + o * R[i] * fl); NN.append((*o, min(1, max(0, P[i][1]) / H * .25))); UV.append((s / seg * min(7, max(1, round(R[0] * 6.28 / .8))) / 8, v / max(1, H / 30) / 32)); EX.append((t.bark, int(255 * np.clip(.35 + .65 * np.hypot(P[i][0], P[i][2]) / Rm + (.45 if P[i][1] < H * .2 else 0), 0, 1)), 0, 128))
             if i:
                 for s in range(seg): a0 = n + (i - 1) * (seg + 1) + s; b0 = a0 + seg + 1; IB += [a0, a0 + 1, b0, a0 + 1, b0 + 1, b0]
         n += len(P) * (seg + 1)

@@ -1,11 +1,13 @@
 // Keeps the frame rate steady: watches how long the graphics card needs and draws slightly fewer or more pixels. The finished picture keeps its size, so nothing jumps.
-const STEPS = [.42, .46, .5, .55, .6, .66, .72, .8, .88, 1];
+// [finished picture, drawn picture]: the first number is a share of the screen's pixels, the second a share of the finished picture. The first two steps are the reserve for a hot laptop.
+const BIG = [[.56, .46], [.66, .45], [.8, .42], [.8, .46], [.8, .5], [.8, .55], [.8, .6], [.8, .66], [.8, .74], [.9, .78], [1, .8], [1, .9], [1, 1]], SMALL = [[.7, .6], [.85, .56], [1, .5], [1, .55], [1, .6], [1, .66], [1, .72], [1, .8], [1, .88], [1, 1]];
 export class Auto {
-  constructor(R, Q) { this.R = R; this.on = !Q.has('scale') && !Q.has('fix'); this.t = 0; this.slow = 0; this.fast = 0; this.avg = 16; const big = R.canvas.clientWidth * (window.devicePixelRatio || 1) > 2000; R.q.out = Q.has('out') ? +Q.get('out') : big ? .8 : 1; if (this.on) { let k = 4; try { k = +(localStorage.getItem('tlw-res') ?? 4); } catch (e) { } this.k = Math.max(0, Math.min(STEPS.length - 1, Number.isFinite(k) ? k : 4)); R.q.scale = STEPS[this.k]; } this.max = STEPS.length - 1; }
+  constructor(R, Q) { this.R = R; this.on = !Q.has('scale') && !Q.has('fix'); this.t = 0; this.slow = 0; this.fast = 0; this.avg = 16; const big = R.canvas.clientWidth * (window.devicePixelRatio || 1) > 2000; this.S = big ? BIG : SMALL; R.q.out = Q.has('out') ? +Q.get('out') : big ? .8 : 1; if (this.on) { let k = 4; try { k = +(localStorage.getItem('tlw-res2') ?? 4); } catch (e) { } this.k = Math.max(0, Math.min(this.S.length - 1, Number.isFinite(k) ? k | 0 : 4)); this.use(); } this.max = this.S.length - 1; }
+  use() { const [o, k] = this.S[this.k]; this.R.q.out = o; this.R.q.scale = k; }
   step(raw) {
     if (!this.on) return; const R = this.R; this.t += raw; this.avg += (Math.min(raw, 60) - this.avg) * .04; const g = R.T.on ? R.T.last : 0; if (this.seen !== R.T.seq) { this.seen = R.T.seq; this.g = this.g === undefined ? g : this.g * .8 + g * .2; } if (this.t < 2500 || this.wait > 0 && (this.wait -= raw) > 0) return;
     const load = R.T.on && this.g ? this.g : this.avg > 17.6 ? 17 : 11, tgt = this.target || 13.8; // milliseconds of graphics work per frame
     if (load > tgt + 1) this.slow += raw; else this.slow = Math.max(0, this.slow - raw * 2); if (load < tgt - 3.2) this.fast += raw; else this.fast = 0; if (this.slow > 500 && this.k > 0) this.set(this.k - (load > tgt + 6 && this.k > 1 ? 2 : 1), 900); else if (this.fast > 5000 && this.k < this.max) this.set(this.k + 1, 2500);
   }
-  set(k, wait) { this.k = k; this.R.q.scale = STEPS[k]; this.slow = this.fast = 0; this.wait = wait; this.g = undefined; try { localStorage.setItem('tlw-res', k); } catch (e) { } }
+  set(k, wait) { this.k = k; this.use(); this.slow = this.fast = 0; this.wait = wait; this.g = undefined; try { localStorage.setItem('tlw-res2', k); } catch (e) { } }
 }

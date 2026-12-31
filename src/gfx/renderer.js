@@ -30,7 +30,7 @@ export class Renderer {
       fog: compute('fog', { code: P.FOG, groups: [this.g0, L.fog] }), fogi: compute('fog sum', { code: P.FOGI, groups: [this.g0, L.fogi] }), ssr: fs('reflections', P.SSR, ['rgba16float'], L.ssr), prep: fs('prep', P.PREP, ['rg16float', 'rgb10a2unorm', 'rgb10a2unorm'], L.prep), taa: fs('upscale', P.TAA, ['rgb10a2unorm'], L.taa),
       down: render('bloom down', { code: P.DOWN, groups: [this.g0, L.down], targets: [G.hdr] }), up: render('bloom up', { code: P.DOWN, fs: 'up', groups: [this.g0, L.down], targets: [{ format: G.hdr, blend: { color: { srcFactor: 'one', dstFactor: 'src-alpha', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }),
       ex: compute('exposure', { code: P.EXPO, groups: [L.ex] }), post: fs('film', P.POST, [G.format], L.post) };
-    this.grade = { lift: [0, 0, 0], gamma: [.86, .86, .86], gain: [1, 1, 1], sat: 1.34, con: 1.12, vig: .5, grain: .02, blur: 1, ca: .0011, drops: 0, fade: 1, bloom: .06, key: .19, emin: .004, emax: 30, espeed: .05 };
+    this.grade = { lift: [0, 0, 0], gamma: [.86, .86, .86], gain: [1, 1, 1], sat: 1.28, con: 1.10, vig: .5, grain: .02, blur: 1, ca: .0011, drops: 0, fade: 1, bloom: .06, key: .19, emin: .004, emax: 30, espeed: .05 };
     this.blitL = layout('f', 'tex', 's'); this.blit = render('resize', { groups: [this.blitL], targets: ['rgb10a2unorm'], code: P.FSV + '@group(0) @binding(0) var T: texture_2d<f32>; @group(0) @binding(1) var S: sampler; @fragment fn fs(v: FS) -> @location(0) vec4f { return textureSampleLevel(T, S, v.uv, 0.); }' });
     this.resize(true);
   }

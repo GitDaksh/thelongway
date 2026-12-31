@@ -33,6 +33,7 @@ const W = array<f32, 16>(0., 4., 9., 13., 17., 21., 26., 30., 34., 38., 43., 47.
 export const texStats = { bytes: 0, count: 0 };
 const cache = new Map();
 async function bitmap(url, noResize, size) {
+  if (typeof url !== 'string') return createImageBitmap(url, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status); const b = await r.blob(); texStats.bytes += b.size; texStats.count++;
   const o = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }; if (size) { o.resizeWidth = o.resizeHeight = size; o.resizeQuality = 'high'; }
   return createImageBitmap(b, o);

@@ -32,6 +32,7 @@ def main(ids):
                     if drop: continue
                     if q > .9: ao = occlusion(m, solid if grp in ('body', 'glass') else join(*[x for kk, x in P.items() if sel(kk)]), 40 if len(m.v) < 60000 else 28)
                     else: ao = np.where(np.isin([mt], ['under', 'gap', 'dark', 'lampin', 'mesh', 'seat', 'dash']), .3, .9) * np.ones(len(m.v))
+                    if mt in ('paint', 'paint2', 'glass', 'trim', 'frit', 'carbon', 'tailglass', 'lampglass', 'trimgloss'): k0 = (np.abs(m.v[:, 0]) < 2e-3) & (np.abs(m.n[:, 0]) < .5); m.n[k0, 0] = 0; m.n[k0] /= np.linalg.norm(m.n[k0], axis=1, keepdims=True) + 1e-9
                     b = np.zeros(len(m.v), dtype=[('p', '<f4', 3), ('n', '<i2', 4), ('u', '<u2', 2), ('m', 'u1', 4)]); b['p'] = m.v; b['n'][:, :3] = np.clip(np.round(m.n * 32767), -32767, 32767); b['n'][:, 3] = (ao * 32767).astype(int); b['u'] = (np.clip(m.uv, 0, 1) * 65535).astype(int); b['m'][:, 0] = MATS.index(mt); vs.append(b); ix.append(m.f.ravel() + n0); n0 += len(m.v)
                 if vs:
                     v = np.concatenate(vs); i = np.concatenate(ix); _, first, inv = np.unique(v.view('V28').ravel(), return_index=True, return_inverse=True); o = np.argsort(first); rk = np.empty_like(o); rk[o] = np.arange(len(o)); v = v[first[o]]; i = rk[inv.ravel()][i].astype(np.uint32); t = i.reshape(-1, 3); i = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])].ravel(); groups[grp] = dict(v=vo, i=io, n=len(i)); V.append(v); I.append(i); vo += len(v); io += len(i)

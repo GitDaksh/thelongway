@@ -63,7 +63,7 @@ fn stars(d: vec3f) -> vec3f { if (d.y < 0.) { return vec3f(0.); } let a = F.time
   let cm = dot(ray, F.moon.xyz); if (cm > .9997) { let r = sqrt(max(0., 1. - cm * cm)) / .0122; if (r < 1.) { let tx = textureSampleLevel(NZ, RS, ray.xz * 9. + .3, 2.).rg; c = mix(c, vec3f(1., .96, .88) * (.55 + .7 * tx.x) * sqrt(1. - r * r) * .42, cl); } }
   c += stars(ray) * cl * (1. - day); let f = textureSampleLevel(FG, LS, vec3f(uv, 1.), 0.); let fa = mix(1., f.a, smoothstep(.55, -.02, ray.y)); return vec4f(c * fa + f.rgb, 1.); }
  let P = clipToP(uv, d); let z = F.cam.w / d; let ga = textureLoad(RA, px, 0); let gn = textureLoad(RN, px, 0); let gm = textureLoad(RM, px, 0); let N = octD(gn.xy); let V = -normalize(P); var rough = clamp(gn.z, .045, 1.); let cls = i32(gn.w * 3. + .5); var alb = ga.rgb; let metal = gm.r;
- if (cls == 2) { let e = exp2(gm.g * 14. - 4.) * alb; let ap2 = textureSampleLevel(AP, LS, vec3f(uv, sqrt(z / 28000.)), 0.); let f2 = fogAt(uv, z); return vec4f((e * ap2.a + ap2.rgb) * f2.a + f2.rgb, 1.); }
+ if (cls == 2) { let e = exp2(gm.g * 14. - 4.) * alb * mix(1., .30, F.sunE.w); let ap2 = textureSampleLevel(AP, LS, vec3f(uv, sqrt(z / 28000.)), 0.); let f2 = fogAt(uv, z); return vec4f((e * ap2.a + ap2.rgb) * f2.a + f2.rgb, 1.); }
  let rot = ignT(v.p.xy) * 6.2831853; let ao0 = aoAt(v.p.xy, z); let ao = min(ao0, ga.a); let skyv = mix(.25, 1., gm.a);
  // rain: porous ground darkens, everything gets a thin film
  let wet = F.wx.x; let up = sat(N.y); let film = wet * mix(.55, 1., up) * select(1., 0., cls == 2); alb *= mix(1., .52, film * gm.b); rough = mix(rough, max(.09, rough * .42), film * mix(.45, .85, 1. - gm.b * .5));
@@ -75,7 +75,7 @@ fn stars(d: vec3f) -> vec3f { if (d.y < 0.) { return vec3f(0.); } let a = F.time
  // sky light, bounce from the sunlit ground, and what the surface mirrors
  let under = undercar(P, N); let bent = normalize(N + vec3f(0., .25, 0.)); let sky = irradiance(bent) * mix(skyv, 1., .15) * under; let bounce = F.fogC.rgb * kE * sat(F.key.y + .12) * (.5 - .5 * N.y) * (.45 + .55 * sh) ; let ma = ao / (1. - (1. - ao) * luma(alb) * .9);
  c += dif / PI * (sky + bounce) * ma; if (cls == 1) { c += alb * gm.g * irradiance(-N) * .22 * ma; }
- let R0 = reflect(-V, N); let R = normalize(mix(R0, N, rough * rough * .6)); let hz = sat(1. + dot(R, N)); var spc = textureSampleLevel(ENV, LS, vec3f(R.x, max(R.y, -.06), R.z), rough * 5.).rgb * mix(1., skyv, .8); let sr = textureSampleLevel(SR, LS, uv, 0.); spc = mix(spc, sr.rgb, sr.a); let so = sat(pow(nv + ao, exp2(-16. * rough - 1.)) - 1. + ao); c += spc * envB(f0, rough, nv) * so * hz * hz;
+ let R0 = reflect(-V, N); let R = normalize(mix(R0, N, rough * rough * .6)); let hz = sat(1. + dot(R, N)); var spc = textureSampleLevel(ENV, LS, vec3f(R.x, max(R.y, -.06), R.z), rough * 5.).rgb * mix(1., skyv, .8); let sr = textureSampleLevel(SR, LS, uv, 0.); spc = spc * (1. - sr.a) + sr.rgb; let so = sat(pow(nv + ao, exp2(-16. * rough - 1.)) - 1. + ao); c += spc * envB(f0, rough, nv) * so * hz * hz;
  // lamps
  let ci = cluster(uv, z) * 25u; let cn = LI[ci]; for (var i = 1u; i <= cn; i++) { let l = LP[LI[ci + i]]; let q = lampAt(l, P); if (q.w > 1e-5) { let n2 = dot(N, q.xyz); var s2 = 1.; if (l.c.w > 1.5) { s2 = headShadow(P + N * .03); } let sc = select(sat(n2), sat(n2 * .6 + .4) * .8, cls == 1); c += l.c.rgb * q.w * s2 * (dif / PI * sc + specL(N, V, q.xyz, f0, max(rough, .12)) * sat(n2)) ; } }
  let ap = textureSampleLevel(AP, LS, vec3f(uv, sqrt(sat(z / 28000.))), 0.); c = c * ap.a + ap.rgb; let f = fogAt(uv, z); return vec4f(max(vec3f(0.), c * f.a + f.rgb), 1.); }
@@ -124,6 +124,25 @@ fn itm(t: vec3f) -> vec3f { let s = t * t; return s / max(1e-3, 1. - luma(s)) / 
 fn yc(c: vec3f) -> vec3f { return vec3f(dot(c, vec3f(.25, .5, .25)), dot(c, vec3f(.5, 0., -.5)), dot(c, vec3f(-.25, .5, -.25))); }
 fn cy(c: vec3f) -> vec3f { return vec3f(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z); }
 `);
+// follows a mirrored ray over the picture; needs HZ (half-size distance), HC (last finished picture), HB (its blurred copy), LS and tmap
+wgsl('ssr', `
+fn hzAt(uv: vec2f) -> f32 { let d = vec2f(textureDimensions(HZ)); return textureLoad(HZ, vec2i(clamp(uv * d, vec2f(0.), d - 1.)), 0).r; }
+fn ssr(P: vec3f, R: vec3f, j: f32, n: i32, maxd: f32, blur: f32) -> vec4f { let c0 = F.vpNJ * vec4f(P, 1.); let cR = F.vpNJ * vec4f(R, 0.); var L = maxd; if (c0.w + cR.w * L < .15) { L = (.15 - c0.w) / min(cR.w, -1e-4); } var pt = 0.; var pw = c0.w; var hit = -1.;
+ for (var i = 0; i < n; i++) { let s = (f32(i) + j) / f32(n); let t = L * s * s + .02; let c = c0 + cR * t; let uv = c.xy / c.w * vec2f(.5, -.5) + .5; if (any(uv < vec2f(0.)) || any(uv > vec2f(1.))) { break; } let z = hzAt(uv); let d = c.w - z; if (d > .012 * c.w * .3 && d < max(.35, abs(c.w - pw) * 1.8) + c.w * .012) { var a = pt; var b = t; for (var k = 0; k < 4; k++) { let m = (a + b) * .5; let q = c0 + cR * m; if (q.w - hzAt(q.xy / q.w * vec2f(.5, -.5) + .5) > 0.) { b = m; } else { a = m; } } hit = b; break; } pt = t; pw = c.w; }
+ if (hit < 0.) { return vec4f(0.); } let H = P + R * hit; let c = c0 + cR * hit; let uv = c.xy / c.w * vec2f(.5, -.5) + .5; let q = F.pvp * vec4f(H, 1.); let pu = q.xy / q.w * vec2f(.5, -.5) + .5; if (any(pu < vec2f(0.)) || any(pu > vec2f(1.))) { return vec4f(0.); } let e = min(uv, 1. - uv); let a = sat(e.x * 9.) * sat(e.y * 9.) * smoothstep(1., .7, hit / maxd); let h = itm(textureSampleLevel(HC, LS, pu, 0.).rgb); let b = textureSampleLevel(HB, LS, pu, 0.).rgb; return vec4f(min(mix(h, b, blur), vec3f(60.)), a); }
+`);
+export const SSR = `#include "frame"
+@group(1) @binding(0) var HZ: texture_2d<f32>;
+@group(1) @binding(1) var RN: texture_2d<f32>;
+@group(1) @binding(2) var HC: texture_2d<f32>;
+@group(1) @binding(3) var HB: texture_2d<f32>;
+@group(1) @binding(4) var DP: texture_depth_2d;
+@group(1) @binding(5) var LS: sampler;
+#include "tmap"
+#include "ssr"
+` + FSV + `
+@fragment fn fs(v: FS) -> @location(0) vec4f { let p = min(vec2i(v.p.xy) * 2, vec2i(F.res.xy) - 1); let g = textureLoad(RN, p, 0); if (g.z > .36) { return vec4f(0.); } let d = textureLoad(DP, p, 0); if (d <= 0. || g.w > .5) { return vec4f(0.); } let P = clipToP((vec2f(p) + .5) * F.res.zw, d); let z = F.cam.w / d; if (z > 220.) { return vec4f(0.); } let N = octD(g.xy); let V = normalize(P); let h = hash33(vec3f(v.p.xy, F.time.z % 64.)) - .5; var R = reflect(V, N); R = normalize(R + h * g.z * g.z * 1.1); if (dot(R, N) < .02) { return vec4f(0.); }
+ let r = ssr(P + N * (.01 + z * .0015), R, h.x + .5, 22, min(90., 8. + z * 3.), smoothstep(.05, .30, g.z)); return vec4f(r.rgb * r.a, r.a) * smoothstep(.36, .26, g.z); }`;
 // once per small pixel: how it moved, and which colours its surroundings allow
 export const PREP = `#include "frame"
 @group(1) @binding(0) var C: texture_2d<f32>;

@@ -25,7 +25,7 @@ fn groundMat(P: vec3f, W: vec3f, N0: vec3f, verge: f32, px: vec2f) -> GB {
  let dist = length(P); let dWx = dpdx(P); let dWy = dpdy(P); let g1 = textureSampleLevel(M1, LS, (W.xz + 8192.) / 16384., 0.).rgb; let g2 = textureSampleLevel(M2, LS, (W.xz + 8192.) / 16384., 0.).rgb; let g3 = textureSampleLevel(M3, LS, (W.xz + 8192.) / 16384., 0.).rgb;
  let n1 = textureSampleLevel(NZ, RS, W.xz * .0021, 0.).rg; let n2 = textureSampleLevel(NZ, RS, W.xz * .017, 0.).rg; let n3 = textureSampleLevel(NZ, RS, W.xz * .13, 0.).rg; let nn = n1.x * .5 + n2.x * .3 + n3.x * .2;
  let slope = 1. - N0.y; let far = smoothstep(60., 700., dist); let w = W.xz; let dx = dWx.xz; let dy = dWy.xz;
- let red = g2.b; let snowLine = mix(1550., 640., g3.b) + (n2.x - .5) * 160.; let winter = F.wx.w;
+ let red = g2.b; let snowLine = mix(1550., 455., g3.b) + (n2.x - .5) * 160.; let winter = F.wx.w;
  let sn = sat(smoothstep(-60., 120., W.y - snowLine) * smoothstep(.62, .25, slope) + winter * smoothstep(.7, .35, slope + (n3.x - .5) * .3) * smoothstep(.02, .5, winter * 1.3 - (1. - g3.r) * .4 + (n2.y - .5) * .5 + .15));
  let rock = smoothstep(.20, .34, slope + (nn - .5) * .16 + red * .03 + g1.r * -.05); let salt = g2.g; let sand = g2.r * (1. - salt); let field = g1.b; let forest = sat((g1.r - .12) * 1.5 + (n2.y - .5) * .5) * (1. - verge * .5); let lush = g1.g;
  // base: grass, tinted by season and dryness
@@ -61,7 +61,7 @@ const HEAD = `#include "frame"
 @group(1) @binding(10) var AS: sampler;
 @group(1) @binding(11) var LS: sampler;
 @group(1) @binding(12) var RS: sampler;
-@group(1) @binding(13) var<uniform> HOLE: array<vec4f, 8>;
+@group(1) @binding(13) var<uniform> HOLE: array<vec4f, 12>;
 #include "heights"
 `;
 const VERT = `
@@ -70,7 +70,7 @@ fn place(vi: u32, ii: u32) -> vec3f { let t = PT[ii]; var g = vec2f(f32(vi % 33u
 `;
 const CODE = HEAD + '#include "groundmat"\n' + VERT + `
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> V { let w = place(vi, ii); let P = relOf(w); return V(F.vp * vec4f(P, 1.), P, w.xz, w.y); }
-fn holes(W: vec3f) -> bool { for (var i = 0; i < 4; i++) { let a = HOLE[i * 2]; let b = HOLE[i * 2 + 1]; if (b.w > 0.) { let d = W - a.xyz; let l = dot(d.xz, b.xy); let s = dot(d.xz, vec2f(-b.y, b.x)); if (l > -b.w && l < a.w && abs(s) < b.z && d.y < 7.4 && d.y > -1.) { return true; } } } return false; }
+fn holes(W: vec3f) -> bool { for (var i = 0; i < 4; i++) { let a = HOLE[i * 3]; let b = HOLE[i * 3 + 1]; if (b.w > 0.) { let d = W - a.xyz; let l = dot(d.xz, b.xy); let s = dot(d.xz, vec2f(-b.y, b.x)); let y = d.y - l * HOLE[i * 3 + 2].x; if (l > -b.w && l < a.w && abs(s) < b.z && y < 7.6 && y > -1.6) { return true; } } } return false; }
 fn macroN(w: vec2f, dist: f32) -> vec3f { let uv = (w + 8192.) / 16384.; let t = textureSample(NT, LS, uv); if (max(abs(uv.x - .5), abs(uv.y - .5)) < .4995) { let q = (t.xy * 2. - 1.); return normalize(vec3f(q.x, sqrt(max(.02, 1. - dot(q, q))), q.y)); } let e = 200.; return normalize(vec3f(hWorld(w - vec2f(e, 0.)) - hWorld(w + vec2f(e, 0.)), 2. * e, hWorld(w - vec2f(0., e)) - hWorld(w + vec2f(0., e)))); }
 @fragment fn fs(v: V) -> GB { let W = vec3f(v.w.x, v.y, v.w.y); if (holes(W)) { discard; } let N = macroN(v.w, length(v.P)); return groundMat(v.P, W, N, 0., v.p.xy); }`;
 const SHADOW = HEAD + VERT + `
@@ -87,7 +87,7 @@ export class Terrain {
      @fragment fn fs(@builtin(position) q: vec4f) -> @location(0) vec4f { let p = vec2i(q.xy); let a = h(p + vec2i(-1, -1)); let b = h(p + vec2i(0, -1)); let c = h(p + vec2i(1, -1)); let d = h(p + vec2i(-1, 0)); let f = h(p + vec2i(1, 0)); let g = h(p + vec2i(-1, 1)); let e = h(p + vec2i(0, 1)); let i = h(p + vec2i(1, 1)); let n = normalize(vec3f((a + 2. * d + g - c - 2. * f - i) / 8., 4., (a + 2. * b + c - g - 2. * e - i) / 8.)); return vec4f(n.xz * .5 + .5, .5, 1.); }` });
     this.nt = tex('tnormal', 'rgb10a2unorm', [4096, 4096], { rt: 1, mips: 11 }); this.np = p; this.nl = l;
     const u = this.w.base; [this.m1, this.m2, this.m3] = await Promise.all(['ground1', 'ground2', 'ground3'].map(n => loadTex(n, u + n + '.avif', false, { nomip: 1 })));
-    this.patch = buf('patches', 1024 * 16, SB()); this.hole = buf('holes', 128, GPUBufferUsage.UNIFORM);
+    this.patch = buf('patches', 1024 * 16, SB()); this.hole = buf('holes', 192, GPUBufferUsage.UNIFORM);
     const ix = new Uint16Array(Q * Q * 6); let k = 0; for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const a = j * 33 + i; ix[k++] = a; ix[k++] = a + 33; ix[k++] = a + 1; ix[k++] = a + 1; ix[k++] = a + 33; ix[k++] = a + 34; } this.ib = buf('grid', ix.byteLength, IB(), ix); this.ni = k;
     const L = this.layout = layout('vf', 'uint', 'uint', 'ro', 'tex', 'arr', 'arr', 'tex', 'tex', 'tex', 'tex', 's', 's', 's', 'u'); this.arr = arrays;
     this.R = R; this.shadowCode = SHADOW; this.headCode = HEAD; this.vertCode = VERT; this.makeGroup = pt => group(L, this.ht, this.ft, pt, this.nt, arrays.ga, arrays.gn, this.m1, this.m2, this.m3, R.noise, G.samp.ani, G.samp.lin, G.samp.rep, this.hole);

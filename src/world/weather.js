@@ -32,7 +32,7 @@ export class Sky24 {
     const out = this.out = {
       t: this.t, exposure: 1, sun: [...sun, 0], sunE: [...sunE, day], moon: [...moon, 0], moonE: [...moonE, 0], key, keyC: [...kc, lerp(.0065, .03, smooth(.5, .9, w.cover))], wind: [wx, wz, w.wind, this.t], wx: [this.wet, this.puddle, w.rain, this.snowCover], wx2: [w.cover, w.dark, this.flash * (this.flash > .5 ? 1 : .35) * pe * .02, w.dust],
       air: [hz, .0004 * pe * (1 - day), w.cirrus, 0], cloud: [clamp(w.cover, 0, 1), w.dens, w.base, w.thick], fogA: [w.fog + (reg.fog || 0) * .00004, layer, reg.top ?? 260, .25], fogB: [reg.soft ?? 45, reg.rough ?? 160, (reg.mist || 0) * (.15 + .85 * morn) * .02 + w.rain * .0006, Math.log2(1 + 20000 * .25)],
-      fogC: [...(reg.bounce || [.10, .105, .055]), 1], season: s, sunUp: el > -1, pe, el, day, night: 1 - smooth(-1, 5, el), jump: this.jump,
+      fogC: [...(reg.bounce || [.10, .105, .055]), this.lampOn = Math.max(smooth(5, 1, el), smooth(.45, .75, w.dark))], season: s, sunUp: el > -1, pe, el, day, night: 1 - smooth(-1, 5, el), jump: this.jump,
     };
     this.jump = false; return out;
   }

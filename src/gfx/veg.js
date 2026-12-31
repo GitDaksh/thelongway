@@ -2,6 +2,7 @@ import { G, tex, buf, layout, group, render, compute, SB, VB, IB, UB, DB, wgsl }
 import { M } from '../core/math.js';
 import { GB_FORMATS, GB_STATIC, DEPTH } from './gbuffer.js';
 import { loadArray, mipmaps } from './textures.js';
+import './facade.js';
 // Trees: the graphics card itself decides which ones are visible and how detailed each must be.
 const MAXT = 1 << 17, NM = 17; // instances, models
 // room for each model at each level: [full, medium, low]
@@ -51,13 +52,14 @@ fn put(v: TI, i: u32) -> Pl { let t = T[i]; let s = tSize(t.k); let y = tYaw(t.k
 const TREE = `#include "frame"
 #include "gbuf"
 #include "tree"
+#include "snowcov"
 ` + VSH + `
 struct V { @builtin(position) p: vec4f, @location(0) P: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) @interpolate(flat) lay: i32, @location(4) tint: vec4f, @location(5) ao: f32 }
 @vertex fn vsBark(v: TI, @builtin(instance_index) ii: u32) -> V { let q = put(v, VIS[ii]); return V(F.vp * vec4f(q.P, 1.), q.P, q.N, v.uv * vec2f(8., 32.), i32(v.e.x), vec4f(vec3f(.8 + .4 * q.tone), 0.), f32(v.e.y) / 255.); }
 @vertex fn vsLeaf(v: TI, @builtin(instance_index) ii: u32) -> V { let q = put(v, VIS[ii]); let l = leafOf(i32(v.e.x), f32(v.e.w) / 255. * .6 + q.tone * .4, q.h); var pos = F.vp * vec4f(q.P, 1.); if (l.thin > .5) { pos = vec4f(0., 0., 0., 0.); } return V(pos, q.P, q.N, v.uv, l.lay, vec4f(l.tint, l.grey), f32(v.e.y) / 255.); }
-@fragment fn fsBark(v: V) -> GB { let c = textureSample(BA, AS, v.uv, v.lay); let n = textureSample(BN, AS, v.uv, v.lay); let N = nmap(normalize(v.n), v.P, v.uv, (n.xy * 2. - 1.) * 1.3); let W = worldOf(v.P); let vis = textureSampleLevel(M3, LS, (W.xz + 8192.) / 16384., 0.).r; let sn = F.wx.w * smoothstep(.35, .8, N.y); return pack(mix(sat3(c.rgb * v.tint.rgb), vec3f(.8), sn), v.ao, N, n.z, 0., 0., 0., .85, vis); }
+@fragment fn fsBark(v: V) -> GB { let c = textureSample(BA, AS, v.uv, v.lay); let n = textureSample(BN, AS, v.uv, v.lay); let N = nmap(normalize(v.n), v.P, v.uv, (n.xy * 2. - 1.) * 1.3); let W = worldOf(v.P); let m3 = textureSampleLevel(M3, LS, (W.xz + 8192.) / 16384., 0.).rgb; let vis = m3.r; let sn = snowCov(W.y, m3.b) * smoothstep(.35, .8, N.y); return pack(mix(sat3(c.rgb * v.tint.rgb), vec3f(.8), sn), v.ao, N, n.z, 0., 0., 0., .85, vis); }
 fn leafPix(v: V, th: f32) -> vec4f { let c = textureSampleBias(LA, LS, v.uv, v.lay, -.6); let g = luma(c.rgb); return vec4f(select(c.rgb, vec3f(g), v.tint.w > .5) * v.tint.rgb, c.a); }
-@fragment fn fsLeaf(v: V) -> GB { let c = leafPix(v, 0.); if (c.a < .40) { discard; } let W = worldOf(v.P); let vis = textureSampleLevel(M3, LS, (W.xz + 8192.) / 16384., 0.).r; let N = normalize(v.n); let sn = F.wx.w * smoothstep(.15, .75, N.y) * .85; let pink = step(4., f32(v.lay)) * step(f32(v.lay), 6.); return pack(mix(sat3(c.rgb), vec3f(.82, .85, .9), sn), v.ao, N, mix(.62, .75, pink), 1., 0., mix(.75, .95, pink), .35, vis); }`;
+@fragment fn fsLeaf(v: V) -> GB { let c = leafPix(v, 0.); if (c.a < .40) { discard; } let W = worldOf(v.P); let m3 = textureSampleLevel(M3, LS, (W.xz + 8192.) / 16384., 0.).rgb; let vis = m3.r; let N = normalize(v.n); let sn = snowCov(W.y, m3.b) * smoothstep(.15, .75, N.y) * .85; let pink = step(4., f32(v.lay)) * step(f32(v.lay), 6.); return pack(mix(sat3(c.rgb), vec3f(.82, .85, .9), sn), v.ao, N, mix(.62, .75, pink), 1., 0., mix(.75, .95, pink), .35, vis); }`;
 const SHADOW = `#include "frame"
 #include "tree"
 ` + VSH + `
@@ -82,6 +84,7 @@ struct O { @location(0) a: vec4f, @location(1) n: vec4f }
 const FAR = `#include "frame"
 #include "gbuf"
 #include "tree"
+#include "snowcov"
 @group(1) @binding(0) var<storage, read> T: array<Tree>;
 @group(1) @binding(1) var<storage, read> VIS: array<u32>;
 @group(1) @binding(2) var<storage, read> SZ: array<vec4f>;
@@ -91,7 +94,7 @@ const FAR = `#include "frame"
 @group(1) @binding(6) var M3: texture_2d<f32>;
 struct V { @builtin(position) p: vec4f, @location(0) P: vec3f, @location(1) uv: vec2f, @location(2) @interpolate(flat) lay: i32, @location(3) @interpolate(flat) k: vec4f, @location(4) @interpolate(flat) yaw: f32 }
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> V { let t = T[VIS[ii]]; let m = tMod(t.k); let s = tSize(t.k); let z = SZ[m]; let P = relOf(t.p); let q = vec2f(f32(vi & 1u), f32(vi >> 1u)); let f = normalize(vec3f(-P.x, 0., -P.z)); let r = vec3f(f.z, 0., -f.x); let W = z.y * z.z * s; let H = z.x * z.w * s; var p = P + r * (q.x * 2. - 1.) * W + vec3f(0., (q.y - .02) * H, 0.); p += f * z.y * s * .35; let yaw = tYaw(t.k); let a = atan2(f.x, f.z) - yaw; let v = fract(a / 6.2831853 + 1.) * 8.; let v0 = floor(v); return V(F.vp * vec4f(p, 1.), p, vec2f(q.x, 1. - q.y), i32(m), vec4f(v0, v - v0, tTone(t.k), hash12(t.p.xz * 1.37)), yaw); }
-@fragment fn fs(v: V) -> GB { let j = ignT(v.p.xy); let vi = (v.k.x + select(0., 1., j < smoothstep(.2, .8, v.k.y))) % 8.; let uv = vec2f((vi + clamp(v.uv.x, .004, .996)) / 8., v.uv.y); let dx = dpdx(v.uv) * vec2f(.125, 1.); let dy = dpdy(v.uv) * vec2f(.125, 1.); let c = textureSampleGrad(IA, LS, uv, v.lay, dx * .7, dy * .7); if (c.a < .36) { discard; } let n = textureSampleGrad(IN, LS, uv, v.lay, dx, dy); let N = rotY(octD(n.xy), v.yaw); let W = worldOf(v.P); let vis = textureSampleLevel(M3, LS, (W.xz + 8192.) / 16384., 0.).r; let sn = F.wx.w * smoothstep(.1, .7, N.y) * .8; return pack(mix(sat3(c.rgb / max(c.a, .5) * (.74 + .5 * v.k.z)), vec3f(.8, .83, .88), sn), n.z, N, .75, select(0., 1., n.w > .4), 0., .7, .35, vis); }`;
+@fragment fn fs(v: V) -> GB { let j = ignT(v.p.xy); let vi = (v.k.x + select(0., 1., j < smoothstep(.2, .8, v.k.y))) % 8.; let uv = vec2f((vi + clamp(v.uv.x, .004, .996)) / 8., v.uv.y); let dx = dpdx(v.uv) * vec2f(.125, 1.); let dy = dpdy(v.uv) * vec2f(.125, 1.); let c = textureSampleGrad(IA, LS, uv, v.lay, dx * .7, dy * .7); if (c.a < .36) { discard; } let n = textureSampleGrad(IN, LS, uv, v.lay, dx, dy); let N = rotY(octD(n.xy), v.yaw); let W = worldOf(v.P); let m3 = textureSampleLevel(M3, LS, (W.xz + 8192.) / 16384., 0.).rgb; let vis = m3.r; let sn = snowCov(W.y, m3.b) * smoothstep(.1, .7, N.y) * .8; return pack(mix(sat3(c.rgb / max(c.a, .5) * (.74 + .5 * v.k.z)), vec3f(.8, .83, .88), sn), n.z, N, .75, select(0., 1., n.w > .4), 0., .7, .35, vis); }`;
 const FARS = FAR.slice(0, FAR.indexOf('struct V {')) + `@group(2) @binding(0) var<uniform> LV: mat4x4f;
 struct V { @builtin(position) p: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) lay: i32 }
 @vertex fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> V { let t = T[VIS[ii]]; let m = tMod(t.k); let s = tSize(t.k); let z = SZ[m]; let P = relOf(t.p); let q = vec2f(f32(vi & 1u), f32(vi >> 1u)); let f = normalize(vec3f(F.key.x, 0., F.key.z)); let r = vec3f(f.z, 0., -f.x); let p = P + r * (q.x * 2. - 1.) * z.y * z.z * s + vec3f(0., (q.y - .02) * z.x * z.w * s, 0.); let v = floor(fract((atan2(f.x, f.z) - tYaw(t.k)) / 6.2831853 + 1.) * 8.); return V(LV * vec4f(p, 1.), vec2f((v + clamp(q.x, .01, .99)) / 8., 1. - q.y), i32(m)); }

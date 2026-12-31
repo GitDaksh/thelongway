@@ -16,7 +16,7 @@ export class Renderer {
     this.g0 = layout('vfc', 'u'); this.gLV = layout('v', 'u'); this.fb = buf('frame', F.size, UB()); this.bg0 = group(this.g0, this.fb);
     this.sky = new Sky(this.g0, this.bg0); this.noise = this.makeNoise();
     const S = this.q.shadow; this.sm = tex('shadows', DEPTH, [S, S, 4], { rt: 1, view: { dimension: '2d-array' } }); this.smv = [0, 1, 2, 3].map(i => this.sm.createView({ dimension: '2d', baseArrayLayer: i, arrayLayerCount: 1 }));
-    this.cas = [15, 52, 180, 640].map((r, i) => ({ r, i, ub: buf('cascade' + i, 64, UB()), every: [1, 1, 2, 6][i], M: null })); this.cas.forEach(c => c.bg = group(this.gLV, c.ub));
+    this.cas = [15, 52, 180, 640].map((r, i) => ({ r, i, ub: buf('cascade' + i, 64, UB()), every: [1, 2, 3, 8][i], M: null })); this.cas.forEach(c => c.bg = group(this.gLV, c.ub));
     this.ridge = tex('ridge', 'r16float', [1024, 1024], { rt: 1 }); this.lp = buf('lamps', MAXL * 64, SB()); this.li = buf('clusters', CLX * CLY * CLZ * CSTR * 4, SB()); this.lpA = new Float32Array(MAXL * 16); this.liA = new Uint32Array(CLX * CLY * CLZ * CSTR);
     this.ex = buf('exposure', 16, SB() | GPUBufferUsage.COPY_SRC); this.exU = buf('exu', 16, UB()); this.postU = buf('postu', 96, UB());
     this.black = tex('black', 'rgba8unorm', [1, 1]); G.queue.writeTexture({ texture: this.black }, new Uint8Array(4), {}, [1, 1]);
@@ -24,13 +24,13 @@ export class Renderer {
       hz: layout('f', 'dep'), ao: layout('f', 'nof', 'tex'), aob: layout('f', 'nof'), ridge: layout('f', 'uint'),
       light: layout('f', 'tex', 'tex', 'tex', 'dep', 'nof', 'deparr', 'tex', 'cube', 'tex', 'tex', '3d', '3d', 'tex', 'tex', 'ro', 'ro', 'ro', 's', 'cmp', 'sn', 's'),
       fog: layout('c', 'st3:rgba16float', '3d', 'deparr', 'tex', '3d', 'ro', 'ro', 'ro', 's', 'cmp', 'sn', 's', 'uint'), fogi: layout('c', 'st3:rgba16float', '3d'),
-      prep: layout('f', 'tex', 'dep', 'nof'), taa: layout('f', 'tex', 'tex', 'nof', 'tex', 's', 'tex', 'tex'), down: layout('f', 'tex', 's', 'u'), ex: layout('c', 'nof', 'rw', 'u'), post: layout('f', 'tex', 'tex', 'nof', 'tex', 'ro', 's', 'tex', 's', 'u'),
+      prep: layout('f', 'tex', 'dep', 'nof'), ssr: layout('f', 'nof', 'tex', 'tex', 'tex', 'dep', 's'), taa: layout('f', 'tex', 'tex', 'nof', 'tex', 's', 'tex', 'tex'), down: layout('f', 'tex', 's', 'u'), ex: layout('c', 'nof', 'rw', 'u'), post: layout('f', 'tex', 'tex', 'nof', 'tex', 'ro', 's', 'tex', 's', 'u'),
     };
     this.p = { hz: fs('half depth', P.HALFZ, ['r32float'], L.hz), ao: fs('gtao', P.GTAO, ['rg16float'], L.ao), aob: fs('ao blur', P.AOBLUR, ['rg16float'], L.aob), ridge: fs('ridge shadow', P.RIDGE, ['r16float'], L.ridge), light: fs('light', P.LIGHT, [G.hdr], L.light),
-      fog: compute('fog', { code: P.FOG, groups: [this.g0, L.fog] }), fogi: compute('fog sum', { code: P.FOGI, groups: [this.g0, L.fogi] }), prep: fs('prep', P.PREP, ['rg16float', 'rgb10a2unorm', 'rgb10a2unorm'], L.prep), taa: fs('upscale', P.TAA, ['rgb10a2unorm'], L.taa),
+      fog: compute('fog', { code: P.FOG, groups: [this.g0, L.fog] }), fogi: compute('fog sum', { code: P.FOGI, groups: [this.g0, L.fogi] }), ssr: fs('reflections', P.SSR, ['rgba16float'], L.ssr), prep: fs('prep', P.PREP, ['rg16float', 'rgb10a2unorm', 'rgb10a2unorm'], L.prep), taa: fs('upscale', P.TAA, ['rgb10a2unorm'], L.taa),
       down: render('bloom down', { code: P.DOWN, groups: [this.g0, L.down], targets: [G.hdr] }), up: render('bloom up', { code: P.DOWN, fs: 'up', groups: [this.g0, L.down], targets: [{ format: G.hdr, blend: { color: { srcFactor: 'one', dstFactor: 'src-alpha', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }),
       ex: compute('exposure', { code: P.EXPO, groups: [L.ex] }), post: fs('film', P.POST, [G.format], L.post) };
-    this.grade = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1.12, con: 1.06, vig: .5, grain: .02, blur: 1, ca: .004, drops: 0, fade: 1, bloom: .06, key: .16, emin: .004, emax: 30, espeed: .05 };
+    this.grade = { lift: [0, 0, 0], gamma: [1, 1, 1], gain: [1, 1, 1], sat: 1.12, con: 1.06, vig: .5, grain: .02, blur: 1, ca: .0011, drops: 0, fade: 1, bloom: .06, key: .16, emin: .004, emax: 30, espeed: .05 };
     this.resize(true);
   }
   makeNoise() {
@@ -41,19 +41,19 @@ export class Renderer {
   }
   resize(force) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2) * this.q.out, cw = this.canvas.clientWidth || innerWidth, ch = this.canvas.clientHeight || innerHeight, W = Math.max(64, Math.round(cw * dpr)), H = Math.max(64, Math.round(ch * dpr)), w = Math.max(64, Math.round(W * this.q.scale / 2) * 2), h = Math.max(64, Math.round(H * this.q.scale / 2) * 2);
-    if (!force && W === this.W && H === this.H && w === this.w && h === this.h) return; const outCh = W !== this.W || H !== this.H; Object.assign(this, { W, H, w, h }); if (outCh) { this.canvas.width = W; this.canvas.height = H; }
-    for (const k of ['ra', 'rn', 'rm', 'rv', 'dep', 'hz', 'ao', 'aob', 'hdr', 'rx', 'ssr', 'ssrb', 'pv', 'plo', 'phi']) this[k] && this[k].destroy();
+    if (!force && W === this.W && H === this.H && w === this.w && h === this.h) return; const outCh = W !== this.W || H !== this.H; Object.assign(this, { W, H, w, h }); this.ssrDirty = 1; if (outCh) { this.canvas.width = W; this.canvas.height = H; }
+    for (const k of ['ra', 'rn', 'rm', 'rv', 'dep', 'hz', 'ao', 'aob', 'hdr', 'rx', 'ssr', 'pv', 'plo', 'phi']) this[k] && this[k].destroy();
     const t = (n, f, s, o) => tex(n, f, s, { rt: 1, ...o }); this.ra = t('g albedo', GB_FORMATS[0], [w, h]); this.rn = t('g normal', GB_FORMATS[1], [w, h]); this.rm = t('g material', GB_FORMATS[2], [w, h]); this.rv = t('g motion', GB_FORMATS[3], [w, h]); this.dep = t('depth', DEPTH, [w, h], { src: 1 });
-    this.hz = t('half z', 'r32float', [w >> 1, h >> 1]); this.ao = t('ao', 'rg16float', [w >> 1, h >> 1]); this.aob = t('ao b', 'rg16float', [w >> 1, h >> 1]); this.hdr = t('light', G.hdr, [w, h], { src: 1 }); this.rx = t('reactive', 'r8unorm', [w, h]); this.pv = t('motion', 'rg16float', [w, h]); this.plo = t('box lo', 'rgb10a2unorm', [w, h]); this.phi = t('box hi', 'rgb10a2unorm', [w, h]); this.ssr = t('ssr', 'rgba16float', [w >> 1, h >> 1]); this.ssrb = t('ssr b', 'rgba16float', [w >> 1, h >> 1]);
+    this.hz = t('half z', 'r32float', [w >> 1, h >> 1]); this.ao = t('ao', 'rg16float', [w >> 1, h >> 1]); this.aob = t('ao b', 'rg16float', [w >> 1, h >> 1]); this.hdr = t('light', G.hdr, [w, h], { src: 1 }); this.rx = t('reactive', 'r8unorm', [w, h]); this.pv = t('motion', 'rg16float', [w, h]); this.plo = t('box lo', 'rgb10a2unorm', [w, h]); this.phi = t('box hi', 'rgb10a2unorm', [w, h]); this.ssr = t('ssr', 'rgba16float', [w >> 1, h >> 1]); 
     if (outCh || force) { this.hist && this.hist.forEach(x => x.destroy()); this.bloom && this.bloom.forEach(x => x.destroy()); this.hist = [0, 1].map(i => t('history' + i, 'rgb10a2unorm', [W, H], { src: 1 })); this.bloom = []; let a = W >> 2, b = H >> 2; for (let i = 0; i < 6 && b > 3; i++) { this.bloom.push(t('bloom' + i, G.hdr, [a, b])); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); } this.reset = true; }
     if (!this.fogA) { const fz = G.soft ? [80, 45, 48] : [160, 90, 64]; this.fogA = [0, 1].map(i => tex('fog' + i, 'rgba16float', fz, { st: 1, dim: '3d' })); this.fogI = tex('fog sum', 'rgba16float', fz, { st: 1, dim: '3d' }); this.fz = fz; }
     this.bind();
   }
   bind() {
     if (!this.terrain || !this.terrain.ht) return; const L = this.L, S = G.samp, b = this.b = {}; b.hz = group(L.hz, this.dep); b.ao = group(L.ao, this.hz, this.rn); b.aob = group(L.aob, this.ao); b.ridge = group(L.ridge, this.terrain.ht);
-    b.light = group(L.light, this.ra, this.rn, this.rm, this.dep, this.aob, this.sm, this.ridge, this.sky.env, this.sky.view, this.sky.dome, this.sky.ap, this.fogI, this.ssrOn ? this.ssrb : this.black, this.noise, this.sky.sh, this.lp, this.li, S.lin, S.cmp, S.near, S.rep);
+    b.light = group(L.light, this.ra, this.rn, this.rm, this.dep, this.aob, this.sm, this.ridge, this.sky.env, this.sky.view, this.sky.dome, this.sky.ap, this.fogI, this.ssr, this.noise, this.sky.sh, this.lp, this.li, S.lin, S.cmp, S.near, S.rep);
     b.fog = [0, 1].map(i => group(L.fog, this.fogA[i], this.fogA[1 - i], this.sm, this.ridge, this.sky.noise, this.sky.sh, this.lp, this.li, S.lin, S.cmp, S.near, S.rep, this.terrain.ht)); b.fogi = [0, 1].map(i => group(L.fogi, this.fogI, this.fogA[i]));
-    b.taa = [0, 1].map(i => group(L.taa, this.hdr, this.hist[1 - i], this.pv, this.plo, S.lin, this.rx, this.phi)); b.prep = group(L.prep, this.hdr, this.dep, this.rv); this.bu = this.bloom.map((t, i) => buf('bu', 16, UB(), new Float32Array([i === 0 ? 1 : 0, 0, 0, 0]))); this.buU = this.bloom.map((t, i) => buf('buu', 16, UB(), new Float32Array([0, 1.1 / t.width, 1.1 / t.height, .58])));
+    b.taa = [0, 1].map(i => group(L.taa, this.hdr, this.hist[1 - i], this.pv, this.plo, S.lin, this.rx, this.phi)); b.prep = group(L.prep, this.hdr, this.dep, this.rv); b.ssr = [0, 1].map(i => group(L.ssr, this.hz, this.rn, this.hist[1 - i], this.bloom[0], this.dep, S.lin)); this.bu = this.bloom.map((t, i) => buf('bu', 16, UB(), new Float32Array([i === 0 ? 1 : 0, 0, 0, 0]))); this.buU = this.bloom.map((t, i) => buf('buu', 16, UB(), new Float32Array([0, 1.1 / t.width, 1.1 / t.height, .58])));
     b.down = [0, 1].map(k => this.bloom.map((t, i) => group(L.down, i ? this.bloom[i - 1] : this.hist[k], S.lin, this.bu[i]))); b.up = this.bloom.map((t, i) => group(L.down, t, S.lin, this.buU[i])); b.ex = group(L.ex, this.bloom[Math.min(4, this.bloom.length - 1)], this.ex, this.exU);
     b.post = [0, 1].map(i => group(L.post, this.hist[i], this.bloom[0], this.pv, this.black, this.ex, S.lin, this.noise, S.rep, this.postU)); for (const t of this.things) t.bind && t.bind(this);
   }
@@ -105,6 +105,7 @@ export class Renderer {
     pass('ao', [this.hz], this.b.hz, this.p.hz); pass('ao', [this.ao], this.b.ao, this.p.ao); pass('ao', [this.aob], this.b.aob, this.p.aob);
     if (!off.has('fog')) { const c = enc.beginComputePass({ label: 'fog', timestampWrites: T.w('fog') }), i = this.frame & 1; c.setPipeline(this.p.fog.p); c.setBindGroup(0, this.bg0); c.setBindGroup(1, this.b.fog[i]); c.dispatchWorkgroups(Math.ceil(this.fz[0] / 8), Math.ceil(this.fz[1] / 8), this.fz[2]); c.setPipeline(this.p.fogi.p); c.setBindGroup(1, this.b.fogi[i]); c.dispatchWorkgroups(Math.ceil(this.fz[0] / 8), Math.ceil(this.fz[1] / 8)); c.end(); }
     for (const t of this.things) t.beforeLight && t.beforeLight(enc, this, e);
+    { const want = e.wx[0] > .02 && this.q.ssr && !this.reset && this.p.ssr.p; if (want) { pass('mirrors', [this.ssr], this.b.ssr[this.frame & 1], this.p.ssr); this.ssrDirty = 1; } else if (this.ssrDirty !== 0) { enc.beginRenderPass({ colorAttachments: [{ view: this.ssr.v, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }] }).end(); this.ssrDirty = 0; } }
     pass('light', [this.hdr], this.b.light, this.p.light);
     for (const t of this.things) t.afterLight && t.afterLight(enc, this, e);
     if (!off.has('forward')) { const r = enc.beginRenderPass({ label: 'forward', colorAttachments: [{ view: this.hdr.v, loadOp: 'load', storeOp: 'store' }, { view: this.rx.v, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] }], depthStencilAttachment: { view: this.dep.v, depthReadOnly: true }, timestampWrites: T.w('forward') }); r.setBindGroup(0, this.bg0); for (const t of this.things) t.forward && !off.has('f:' + t.nm) && t.forward(r, this); r.end(); }

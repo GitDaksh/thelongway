@@ -41,9 +41,13 @@ def main():
     # roads
     LB = np.full((n, n), -1e9, np.float32); UB = np.full((n, n), 1e9, np.float32); D1 = np.full((n, n), 1e9, np.float32); Y1 = np.zeros((n, n), np.float32); CO = np.zeros((n, n), np.float32); P = []
     for r in roads.values():
-        reg = r['reg']; e = r['hw'] + r['sh'] + (1.7 if r['cls'] != 'high' else 2.4); rk = min(1.0, float(np.mean(np.abs(np.gradient(r['ground'])) * .5) * 8 + .2)); cs = 1.35 if reg in (0, 3, 4, 13, 11, 10, 15, 6) else .9
+        reg = r['reg']; e = r['hw'] + r['sh'] + (1.7 if r['cls'] != 'high' else 2.4); rk = min(1.0, float(np.mean(np.abs(np.gradient(r['ground'])) * .5) * 8 + .2)); cs = 1.35 if reg in (0, 3, 4, 13, 11, 10, 15, 6) else .9; r.setdefault('ground', r['y'])
         P.append(np.column_stack([r['xz'], r['y'] - .42, np.full(len(r['y']), e), np.full(len(r['y']), .68), np.full(len(r['y']), cs), r['kind']]))
-    stamp(np.vstack(P).astype(np.float64), n, cell, 64.0, LB, UB, D1, Y1, CO); bad = LB > UB; mid = np.where(bad, Y1 + np.clip((LB + UB) * .5 - Y1, -.68 * np.maximum(0, D1 - CO), 1.35 * np.maximum(0, D1 - CO)), 0)
+    stamp(np.vstack(P).astype(np.float64), n, cell, 64.0, LB, UB, D1, Y1, CO)
+    for p in rd['pads']: # flat paved places
+        R2 = math.hypot(p['a'], p['b']) + 70; i0, i1 = int((p['z'] - R2 + HALF) / cell), int((p['z'] + R2 + HALF) / cell); j0, j1 = int((p['x'] - R2 + HALF) / cell), int((p['x'] + R2 + HALF) / cell); qq = (slice(i0, i1), slice(j0, j1)); dx = X[qq] - p['x']; dz = Z[qq] - p['z']; l = dx * p['tx'] + dz * p['tz']; c = -dx * p['tz'] + dz * p['tx']; o = np.hypot(np.maximum(0, np.abs(l) - p['a'] - 1.6), np.maximum(0, np.abs(c) - p['b'] - 1.6)); y = p['y'] - .34 + l * p['g']; road = D1[qq] < CO[qq] + .1
+        LB[qq] = np.maximum(LB[qq], y - .6 * o); UB[qq] = np.minimum(UB[qq], y + .9 * o); inn = (o <= 0) & ~road; D1[qq] = np.where(inn, 0, np.where(o < 60, np.minimum(D1[qq], o + CO[qq]), D1[qq])); Y1[qq] = np.where(inn, y, Y1[qq]); CO[qq] = np.where(inn, 1.0, CO[qq])
+    bad = LB > UB; mid = np.where(bad, Y1 + np.clip((LB + UB) * .5 - Y1, -.68 * np.maximum(0, D1 - CO), 1.35 * np.maximum(0, D1 - CO)), 0)
     H2 = np.where(bad, mid, np.clip(H, LB, UB)); core = D1 < CO; H2 = np.where(core, Y1, H2); cut = np.clip(H - H2, 0, 30); H = H2
     # river bed last, but never under a road
     LB2 = np.full((n, n), -1e9, np.float32); UB2 = np.full((n, n), 1e9, np.float32); DR = np.full((n, n), 1e9, np.float32); YR = np.zeros((n, n), np.float32); CR = np.zeros((n, n), np.float32)
@@ -59,7 +63,7 @@ def main():
     jp = w2('pass', 'snow', 'jcoast'); fm = dn(farm); near = smooth(5, 16, d2); city = w2('city', 'port')
     forest = np.clip(jp * 1.15 + w2('redwood') * 1.25 + w2('alps') * .8 * smooth(1500, 1150, h2) + w2('ghat') * .55 + w2('lake') * .7 + w2('cliff', 'ocean') * .45 + w2('valley') * .55 * smooth(.04, .12, s2) + w2('vine') * .22 + w2('palm') * .25 + w2('bazaar') * .12, 0, 1)
     forest *= smooth(-.62, -.15, nz + forest * .55 - .12) * smooth(1.25, .75, s2) * smooth(1.5, 9, h2) * (1 - fm) * (1 - city * .96) * (1 - w2('salt', 'desert', 'canyon') * .97); town = np.zeros_like(forest)
-    for (tx, tz, tr) in ((-4.55, -6.0, 420), (-6.55, -2.4, 330), (1.05, 4.15, 420), (6.8, -5.3, 340), (-2.95, .1, 240), (5.2, 6.05, 160), (1.0, 1.45, 330)): town = np.maximum(town, smooth(tr, tr * .55, np.hypot(X2 - tx * 1000, Z2 - tz * 1000)))
+    for (tx, tz, tr) in ((-6.0, 1.6, 900), (-5.9, 3.4, 600), (-4.55, -6.0, 420), (-6.55, -2.4, 330), (1.05, 4.15, 420), (6.8, -5.3, 340), (-2.95, .1, 240), (5.2, 6.05, 160), (1.0, 1.45, 330)): town = np.maximum(town, smooth(tr, tr * .55, np.hypot(X2 - tx * 1000, Z2 - tz * 1000)))
     forest *= 1 - town * .85; forest = np.clip(forest, 0, 1)
     dry = np.clip(w2('desert') * .95 + w2('canyon') * .9 + w2('salt') + w2('vine') * .45 + w2('bazaar') * .5 + w2('cliff') * .35 + w2('ocean') * .3, 0, 1); lush = np.clip(1 - dry + nz * .18, 0, 1)
     # sky visibility from a coarse horizon scan
@@ -80,7 +84,7 @@ def main():
     meta = []; blob = []
     for r in roads.values():
         step = 3; idx = np.unique(np.r_[np.arange(0, len(r['y']), step), len(r['y']) - 1]); xz = r['xz'][idx]; pts = np.column_stack([xz[:, 0], r['y'][idx], xz[:, 1]]).astype(np.float32); blob.append((pts, r['kind'][idx].astype(np.uint8))); meta.append(dict(name=r['name'], cls=r['cls'], reg=r['reg'], hw=r['hw'], sh=r['sh'], n=len(idx), len=round(2.0 * (len(r['y']) - 1), 1), nodes=r['nodes']))
-    d = b''.join(np.round(np.diff(p, axis=0, prepend=0) * 100).astype(np.int32).tobytes() for p, k in blob) + b''.join(k.tobytes() for p, k in blob); open(OUT + 'roads.bin', 'wb').write(gzip.compress(d, 9))
-    json.dump(dict(roads=meta, nodes={k: [round(v[0] * 1000, 1), round(v[1] * 1000, 1)] for k, v in rd['nodes'].items()}, river=[[round(float(c), 2) for c in p] for p in river[::4]], regions=[list(c) for c in CENTRES], coast=COAST, lake=dict(y=LAKE, c=LAKE_C)), open(OUT + 'world.json', 'w'), separators=(',', ':')); print('roads.bin', os.path.getsize(OUT + 'roads.bin') // 1024, 'KB  world.json', os.path.getsize(OUT + 'world.json') // 1024, 'KB', round(time.time() - t0, 1), 's')
+    d = b''.join(np.round(np.diff(np.round(p * 100) / 100, axis=0, prepend=0) * 100).astype(np.int32).tobytes() for p, k in blob) + b''.join(k.tobytes() for p, k in blob); open(OUT + 'roads.bin', 'wb').write(gzip.compress(d, 9))
+    json.dump(dict(roads=meta, nodes={k: [round(v[0] * 1000, 1), round(v[1] * 1000, 1)] for k, v in rd['nodes'].items()}, river=[[round(float(c), 2) for c in p] for p in river[::4]], pads=rd['pads'], regions=[list(c) for c in CENTRES if c[0] != 'city'] + [['city', -6.0, 1.5, 1.1], ['city', -5.9, 2.4, .7]], coast=COAST, lake=dict(y=LAKE, c=LAKE_C)), open(OUT + 'world.json', 'w'), separators=(',', ':')); print('roads.bin', os.path.getsize(OUT + 'roads.bin') // 1024, 'KB  world.json', os.path.getsize(OUT + 'world.json') // 1024, 'KB', round(time.time() - t0, 1), 's')
     shade(H, 4, '/tmp/final.jpg', 1024); Hc = H[600:1100, 1200:1700]; shade(np.kron(Hc, np.ones((2, 2))), 2, '/tmp/crop.jpg', 900)
 if __name__ == '__main__': main()

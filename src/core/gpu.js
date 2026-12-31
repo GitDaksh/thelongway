@@ -116,7 +116,7 @@ export class Timers {
       const a = new BigInt64Array(b.getMappedRange()), cur = {}; let lo = null, hi = null;
       for (let i = 0; i < n; i++) { const s = a[i * 2], e = a[i * 2 + 1], d = Number(e - s) / 1e6; if (d < 0 || d > 200) continue; cur[names[i]] = (cur[names[i]] || 0) + d; if (lo === null || s < lo) lo = s; if (hi === null || e > hi) hi = e; }
       for (const k in cur) this.ms[k] = this.ms[k] === undefined ? cur[k] : this.ms[k] * .9 + cur[k] * .1;
-      if (lo !== null) { const t = Number(hi - lo) / 1e6; if (t > 0 && t < 400) { this.last = t; this.total = this.total === undefined ? t : this.total * .9 + t * .1; } }
+      if (lo !== null) { const t = Number(hi - lo) / 1e6; if (t > 0 && t < 400) { this.seq = (this.seq || 0) + 1; this.last = t; this.total = this.total === undefined ? t : this.total * .9 + t * .1; } }
       b.unmap(); this.pool.push(b);
     }).catch(() => {}); };
   }

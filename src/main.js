@@ -1,3 +1,4 @@
+import './core/net.js';
 import { G, initGPU, pipelinesReady } from './core/gpu.js';
 import { V, DEG, M } from './core/math.js';
 import { Renderer } from './gfx/renderer.js';

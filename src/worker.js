@@ -1,3 +1,4 @@
+import './core/net.js';
 import { World, loadHeights } from './world/data.js';
 import { Builder } from './world/cells.js';
 import { Towns } from './world/towns.js';

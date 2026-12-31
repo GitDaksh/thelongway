@@ -15,6 +15,7 @@ fn tSize(k: u32) -> f32 { return f32((k >> 13u) & 255u) * .00784314; }
 fn tTone(k: u32) -> f32 { return f32((k >> 21u) & 255u) * .00392157; }
 fn rotY(v: vec3f, a: f32) -> vec3f { let c = cos(a); let s = sin(a); return vec3f(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
 // season picks the picture and tint for each kind of leaf: x layer, yzw tint, w>1 means "grey first"
+fn leafRep(l: i32) -> f32 { return select(select(1., 2., l >= 7 && l <= 12), 2., l >= 4 && l <= 6); }
 struct Leaf { lay: i32, tint: vec3f, grey: f32, thin: f32 }
 fn leafOf(l: i32, tone: f32, h: f32) -> Leaf { let s = F.season; var k = 0; var a = s.x; if (h > a) { k = 1; a += s.y; } if (k == 1 && h > a) { k = 2; a += s.z; } if (k == 2 && h > a) { k = 3; } let v = .72 + .56 * tone; var o = Leaf(l, vec3f(v), 0., 0.);
  if (l >= 4 && l <= 6) { if (k == 1) { o.lay = 7 + (l & 1); o.tint = vec3f(.80, .92, .62) * v; } if (k == 2) { o.lay = 7 + (l & 1); o.tint = mix(vec3f(5.2, 1.7, .5), vec3f(4.2, 2.5, .7), tone); o.grey = 1.; } if (k == 3) { o.thin = 1.; } }
@@ -56,7 +57,7 @@ const TREE = `#include "frame"
 ` + VSH + `
 struct V { @builtin(position) p: vec4f, @location(0) P: vec3f, @location(1) n: vec3f, @location(2) uv: vec2f, @location(3) @interpolate(flat) lay: i32, @location(4) tint: vec4f, @location(5) ao: f32 }
 @vertex fn vsBark(v: TI, @builtin(instance_index) ii: u32) -> V { let q = put(v, VIS[ii]); return V(F.vp * vec4f(q.P, 1.), q.P, q.N, v.uv * vec2f(8., 32.), i32(v.e.x), vec4f(vec3f(.8 + .4 * q.tone), 0.), f32(v.e.y) / 255.); }
-@vertex fn vsLeaf(v: TI, @builtin(instance_index) ii: u32) -> V { let q = put(v, VIS[ii]); let l = leafOf(i32(v.e.x), f32(v.e.w) / 255. * .6 + q.tone * .4, q.h); var pos = F.vp * vec4f(q.P, 1.); if (l.thin > .5) { pos = vec4f(0., 0., 0., 0.); } return V(pos, q.P, q.N, v.uv, l.lay, vec4f(l.tint, l.grey), f32(v.e.y) / 255.); }
+@vertex fn vsLeaf(v: TI, @builtin(instance_index) ii: u32) -> V { let q = put(v, VIS[ii]); let l = leafOf(i32(v.e.x), f32(v.e.w) / 255. * .6 + q.tone * .4, q.h); var pos = F.vp * vec4f(q.P, 1.); if (l.thin > .5) { pos = vec4f(0., 0., 0., 0.); } return V(pos, q.P, q.N, v.uv * leafRep(l.lay), l.lay, vec4f(l.tint, l.grey), f32(v.e.y) / 255.); }
 @fragment fn fsBark(v: V) -> GB { let c = textureSample(BA, AS, v.uv, v.lay); let n = textureSample(BN, AS, v.uv, v.lay); let N = nmap(normalize(v.n), v.P, v.uv, (n.xy * 2. - 1.) * 1.3); let W = worldOf(v.P); let m3 = textureSampleLevel(M3, LS, (W.xz + 8192.) / 16384., 0.).rgb; let vis = m3.r; let sn = snowCov(W.y, m3.b) * smoothstep(.35, .8, N.y); return pack(mix(sat3(c.rgb * v.tint.rgb), vec3f(.8), sn), v.ao, N, n.z, 0., 0., 0., .85, vis); }
 fn leafPix(v: V, th: f32) -> vec4f { let c = textureSampleBias(LA, LS, v.uv, v.lay, -.6); let g = luma(c.rgb); return vec4f(select(c.rgb, vec3f(g), v.tint.w > .5) * v.tint.rgb, c.a); }
 @fragment fn fsLeaf(v: V) -> GB { let c = leafPix(v, 0.); if (c.a < .40) { discard; } let W = worldOf(v.P); let m3 = textureSampleLevel(M3, LS, (W.xz + 8192.) / 16384., 0.).rgb; let vis = m3.r; let N = normalize(v.n); let sn = snowCov(W.y, m3.b) * smoothstep(.15, .75, N.y) * .85; let pink = step(4., f32(v.lay)) * step(f32(v.lay), 6.); return pack(mix(sat3(c.rgb), vec3f(.82, .85, .9), sn), v.ao, N, mix(.62, .75, pink), 1., 0., mix(.75, .95, pink), .35, vis); }`;
@@ -66,7 +67,7 @@ const SHADOW = `#include "frame"
 @group(2) @binding(0) var<uniform> LV: mat4x4f;
 struct V { @builtin(position) p: vec4f, @location(0) uv: vec2f, @location(1) @interpolate(flat) lay: i32 }
 @vertex fn vsBark(v: TI, @builtin(instance_index) ii: u32) -> @builtin(position) vec4f { let q = put(v, VIS[ii]); return LV * vec4f(q.P, 1.); }
-@vertex fn vsLeaf(v: TI, @builtin(instance_index) ii: u32) -> V { let q = put(v, VIS[ii]); let l = leafOf(i32(v.e.x), .5, q.h); var p = LV * vec4f(q.P, 1.); if (l.thin > .5) { p = vec4f(0.); } return V(p, v.uv, l.lay); }
+@vertex fn vsLeaf(v: TI, @builtin(instance_index) ii: u32) -> V { let q = put(v, VIS[ii]); let l = leafOf(i32(v.e.x), .5, q.h); var p = LV * vec4f(q.P, 1.); if (l.thin > .5) { p = vec4f(0.); } return V(p, v.uv * leafRep(l.lay), l.lay); }
 @fragment fn fsLeaf(v: V) { if (textureSample(LA, LS, v.uv, v.lay).a < .42) { discard; } }`;
 // pictures of whole trees from eight sides, taken once by the game itself
 const SNAP = `#include "frame"
@@ -78,7 +79,7 @@ struct S { m: mat4x4f, k: vec4f }
 @group(1) @binding(3) var<uniform> U: S;
 struct TI { @location(0) p: vec3f, @location(1) n: vec4f, @location(2) uv: vec2f, @location(3) e: vec4u }
 struct V { @builtin(position) p: vec4f, @location(0) n: vec3f, @location(1) uv: vec2f, @location(2) @interpolate(flat) lay: i32, @location(3) tint: vec4f, @location(4) ao: f32 }
-@vertex fn vs(v: TI) -> V { var o: V; o.p = U.m * vec4f(v.p, 1.); o.n = v.n.xyz; o.ao = f32(v.e.y) / 255.; if (U.k.x > .5) { let l = leafOf(i32(v.e.x), f32(v.e.w) / 255., .5); o.uv = v.uv; o.lay = l.lay; o.tint = vec4f(l.tint, l.grey); if (l.thin > .5) { o.p = vec4f(0.); } } else { o.uv = v.uv * vec2f(8., 32.); o.lay = i32(v.e.x); o.tint = vec4f(1., 1., 1., 0.); } return o; }
+@vertex fn vs(v: TI) -> V { var o: V; o.p = U.m * vec4f(v.p, 1.); o.n = v.n.xyz; o.ao = f32(v.e.y) / 255.; if (U.k.x > .5) { let l = leafOf(i32(v.e.x), f32(v.e.w) / 255., .5); o.uv = v.uv * leafRep(l.lay); o.lay = l.lay; o.tint = vec4f(l.tint, l.grey); if (l.thin > .5) { o.p = vec4f(0.); } } else { o.uv = v.uv * vec2f(8., 32.); o.lay = i32(v.e.x); o.tint = vec4f(1., 1., 1., 0.); } return o; }
 struct O { @location(0) a: vec4f, @location(1) n: vec4f }
 @fragment fn fs(v: V) -> O { let l = textureSample(LA, AS, v.uv, v.lay); let b = textureSample(BA, AS, v.uv, min(v.lay, 5)); let leaf = U.k.x > .5; if (leaf && l.a < .4) { discard; } var c = select(b.rgb, l.rgb, leaf); if (v.tint.w > .5) { c = vec3f(luma(c)); } let n = octE(normalize(v.n)); return O(vec4f(sat3(c * v.tint.rgb), 1.), vec4f(n, v.ao, select(0., 1., leaf))); }`;
 const FAR = `#include "frame"

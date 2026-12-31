@@ -18,6 +18,9 @@ export class CarSim {
     this.box = { x: Math.max(Math.abs(g.dims[0]), g.dims[3]) - .10, z0: g.dims[2] - zc, z1: g.dims[5] - zc, y0: g.dims[1] - d.com, y1: g.dims[4] - d.com };
   }
   reset(p, yaw, v = 0) { this.p = [p[0], p[1] + this.d.com + .02, p[2]]; this.q = Q.axis([0, 1, 0], -yaw); const f = Q.rot(this.q, [0, 0, -1]); this.v = V.mul(f, v); this.o = [0, 0, 0]; this.gear = 1; this.rpm = this.d.idle; this.boost = 0; this.shift = 0; this.steer = 0; this.thr = 0; this.brk = 0; this.hb = 0; for (const w of this.wh) { w.w = v / this.R[w.i >> 1]; w.c = w.cp = this.sag[w.i >> 1]; w.fz = 0; w.sl = 0; w.st = 0; } this.air = 0; this.hits = []; this.speed = v; this.beta = 0; }
+  // everything needed to put the car back exactly as it was (rewind, repeatable tests)
+  save() { return { p: this.p.slice(), q: this.q.slice(), v: this.v.slice(), o: this.o.slice(), g: this.gear, r: this.rpm, b: this.boost, s: this.steer, w: this.wh.map(w => [w.w, w.rot, w.c, w.fz]) }; }
+  load(k) { this.p = k.p.slice(); this.q = k.q.slice(); this.v = k.v.slice(); this.o = k.o.slice(); this.gear = k.g; this.rpm = k.r; this.boost = k.b; this.steer = k.s; this.shift = 0; this.wh.forEach((w, i) => { [w.w, w.rot, w.c, w.fz] = k.w[i]; }); this.speed = V.len(this.v); this.hits.length = 0; this.air = 0; this.basis(); }
   basis() { const q = this.q; this.X = Q.rot(q, [1, 0, 0]); this.Y = Q.rot(q, [0, 1, 0]); this.Z = Q.rot(q, [0, 0, 1]); }
   point(l) { return [this.p[0] + this.X[0] * l[0] + this.Y[0] * l[1] + this.Z[0] * l[2], this.p[1] + this.X[1] * l[0] + this.Y[1] * l[1] + this.Z[1] * l[2], this.p[2] + this.X[2] * l[0] + this.Y[2] * l[1] + this.Z[2] * l[2]]; }
   push(F, r) { this.F[0] += F[0]; this.F[1] += F[1]; this.F[2] += F[2]; const t = V.cross(r, F); this.T[0] += t[0]; this.T[1] += t[1]; this.T[2] += t[2]; }

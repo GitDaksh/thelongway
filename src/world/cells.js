@@ -5,6 +5,7 @@ import { roadside, TOWN, PAVE } from './roadside.js';
 import { planSigns } from './signs.js';
 import { marks, planMarks } from './marks.js';
 import { railway, railWork } from './rail.js';
+import { inLane } from './spots.js';
 // Builds the world in 256 m squares: road surface, verges, rails, walls, posts, wires and the list of trees.
 export const CS = 256;
 export const L = { grass: 0, forest: 1, rockA: 2, rockB: 3, gravel: 4, dirt: 5, snow: 6, sand: 7, salt: 8, litter: 9, concrete: 10, rockC: 11, plain: 12, metal: 13, wood: 14, stone: 15 };
@@ -84,10 +85,10 @@ export class Builder {
   // ---- trees: x, y, z, packed(model, turn, size, tone) ----
   trees(cx, cz) {
     const out = [], ox = cx * CS, oz = cz * CS, W = this.w, R = rng(hash2(cx, cz, 77) * 4e9), f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
-    const put = (x, z, kind, s, sink = .15, turn = -1) => { const l = MODELS[kind], mo = l[R() * l.length | 0], y = W.surface(x, z).y - sink; u32[0] = 0; const pk = (mo | ((turn < 0 ? R() * 255 | 0 : Math.round(((turn / 6.2831853) % 1 + 1) % 1 * 255)) << 5) | ((clamp(s / 2, 0, 1) * 255 | 0) << 13) | ((R() * 255 | 0) << 21)) >>> 0; out.push(x, y, z, pk); };
+    const bd = W.spots.boards.filter(b => Math.abs(b.p[0] - ox - CS / 2) < CS / 2 + 12 && Math.abs(b.p[2] - oz - CS / 2) < CS / 2 + 12); const put = (x, z, kind, s, sink = .15, turn = -1) => { for (const b of bd) if (Math.hypot(b.p[0] - x, b.p[2] - z) < 9) return; const l = MODELS[kind], mo = l[R() * l.length | 0], y = W.surface(x, z).y - sink; u32[0] = 0; const pk = (mo | ((turn < 0 ? R() * 255 | 0 : Math.round(((turn / 6.2831853) % 1 + 1) % 1 * 255)) << 5) | ((clamp(s / 2, 0, 1) * 255 | 0) << 13) | ((R() * 255 | 0) << 21)) >>> 0; out.push(x, y, z, pk); };
     const step = 5.2, n = Math.floor(CS / step); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
       const x = ox + (i + R()) * step, z = oz + (j + R()) * step, q = R(), q2 = R(); if (Math.abs(x) > 8150 || Math.abs(z) > 8150) continue; const [fo, lush, field] = this.map('a', x, z); if (fo < .06 && q > (this.sparse(x, z))) continue; const y = W.ground(x, z); if (y < 1.4) continue; const m = W.near(x, z, 14), d = m ? Math.abs(m.u) - m.r.hw - m.r.sh : 99; if (d < 2.2 || W.pads.length && W.pad(x, z, 3) || this.blocked(x, z, 1.8) || this.inLake(x, z, y)) continue;
-      const s = Math.hypot(W.ground(x + 3, z) - W.ground(x - 3, z), W.ground(x, z + 3) - W.ground(x, z - 3)) / 6; if (s > 1.15 || field > .3 || this.railCell.size && this.onRail(x, z, 7.5)) continue; const reg = this.region(x, z), den = fo * (d < 8 ? .75 : 1); if (m && d < 10 && m.r.reg === 13) { const sw = this.side(m.r)[m.u > 0 ? 1 : 0].snow; if (sw && sw[m.i]) continue; } const kind = this.kind(reg, x, z, y, q2, d); if (!kind) continue;
+      const s = Math.hypot(W.ground(x + 3, z) - W.ground(x - 3, z), W.ground(x, z + 3) - W.ground(x, z - 3)) / 6; if (s > 1.15 || field > .3 || inLane(W, x, z) || this.railCell.size && this.onRail(x, z, 7.5)) continue; const reg = this.region(x, z), den = fo * (d < 8 ? .75 : 1); if (m && d < 10 && m.r.reg === 13) { const sw = this.side(m.r)[m.u > 0 ? 1 : 0].snow; if (sw && sw[m.i]) continue; } const kind = this.kind(reg, x, z, y, q2, d); if (!kind) continue;
       if (kind === 'cactus') { if (d > 3 && s < .5) put(x, z, 'cactus', .62 + R() * .6, .1); continue; } if (kind === 'palm') { if (d > 3 && q2 < .5) put(x, z, 'palm', .75 + R() * .4, .2); continue; } if (kind === 'cypress') { if (d > 3) put(x, z, 'cypress', .7 + R() * .5, .2); continue; } if (kind === 'bamboo') { if (d > 2.4 && q < .75) put(x, z, 'bamboo', .8 + R() * .4, .2); continue; } if (kind === 'redwood') { if (q < den * .075 && d > 3.4) put(x, z, kind, .8 + R() * .5, .6); else if (q > .82) put(x, z, 'fern', .9 + R() * .9, .05); continue; }
       if (q < den * (kind === 'cedar' ? .62 : .42) && d > (kind === 'cedar' ? 2.6 : 3)) put(x, z, kind, kind === 'cedar' ? .62 + R() * .62 : .7 + R() * .55, .25); else if (q > 1 - fo * .30) put(x, z, R() < .6 ? 'bush' : 'fern', .8 + R() * .9, .06);
     }

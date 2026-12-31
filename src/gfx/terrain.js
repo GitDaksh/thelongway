@@ -90,6 +90,7 @@ export class Terrain {
     this.patch = buf('patches', 1024 * 16, SB()); this.hole = buf('holes', 128, GPUBufferUsage.UNIFORM);
     const ix = new Uint16Array(Q * Q * 6); let k = 0; for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const a = j * 33 + i; ix[k++] = a; ix[k++] = a + 33; ix[k++] = a + 1; ix[k++] = a + 1; ix[k++] = a + 33; ix[k++] = a + 34; } this.ib = buf('grid', ix.byteLength, IB(), ix); this.ni = k;
     const L = this.layout = layout('vf', 'uint', 'uint', 'ro', 'tex', 'arr', 'arr', 'tex', 'tex', 'tex', 'tex', 's', 's', 's', 'u'); this.arr = arrays;
+    this.R = R; this.shadowCode = SHADOW; this.headCode = HEAD; this.vertCode = VERT; this.makeGroup = pt => group(L, this.ht, this.ft, pt, this.nt, arrays.ga, arrays.gn, this.m1, this.m2, this.m3, R.noise, G.samp.ani, G.samp.lin, G.samp.rep, this.hole);
     this.bg = group(L, this.ht, this.ft, this.patch, this.nt, arrays.ga, arrays.gn, this.m1, this.m2, this.m3, R.noise, G.samp.ani, G.samp.lin, G.samp.rep, this.hole);
     this.pipe = render('terrain', { groups: [R.g0, L], code: CODE, targets: GB_STATIC, depth: {}, cull: 'back' });
     this.shp = render('terrain shadow', { groups: [R.g0, L, R.gLV], code: SHADOW, depth: { bias: -2, slope: -2.2 }, cull: 'none' });

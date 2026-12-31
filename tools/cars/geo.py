@@ -93,3 +93,12 @@ def tube(pts, r, seg=10, closed=False, caps=True):
     if caps and not closed:
         for i, s in ((0, -1), (n - 1, 1)): k = np.vstack([[pts[i]], P[i][:-1]]); q = np.arange(seg); f = np.stack([np.zeros(seg, int), q + 1, (q + 1) % seg + 1], 1); m = join(m, Msh(k, np.tile(d[i] * s, (seg + 1, 1)), f if s > 0 else f[:, ::-1]))
     return m
+
+def to(m, p):
+    """turn the whole piece so that it faces the point p"""
+    if not len(m.f): return m
+    a = m.v[m.f]; c = a.mean(1); n = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); return m if (n * (np.asarray(p, float) - c)).sum() > 0 else m.flip()
+def away(m, p): return to(m, p).flip()
+def fix(m):
+    """make stored normals agree with the way each triangle faces"""
+    a = m.v[m.f]; g = np.cross(a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]); d = (g * m.n[m.f].sum(1)).sum(1); bad = (d < 0).mean() if len(d) else 0; return bad

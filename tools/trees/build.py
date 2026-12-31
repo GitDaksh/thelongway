@@ -4,7 +4,7 @@ from PIL import Image
 from scipy.ndimage import distance_transform_edt, gaussian_filter
 D = os.path.join(os.path.dirname(__file__), '../../public/data/'); T = D + 'tex/'; UP = '/home/claude/vendor/up/'; RAW = '/home/claude/vendor/raw/'; TW = '/home/claude/work/twigs/'
 LEAF = ['spray0', 'spray1', 'spray2', 'pine', 'cherry0', 'cherry1', 'cherry2', 'beech0', 'beech1', 'maple0', 'maple1', 'oak', 'ash', 'fern', 'clump0', 'clump1']
-BARK = [('Bark014', (.88, .92, .95), .085), ('Bark006', (.80, .72, .68), .075), ('Bark001', (1, .93, .85), .11), ('Bark007', (.98, 1, .92), .17), ('Bark014', (1.25, .82, .62), .12), ('Bark015', (1, 1, 1), .16)]
+BARK = [('Bark002', (1.0, .90, .80), .065), ('Bark006', (.80, .72, .68), .075), ('Bark001', (1, .93, .85), .11), ('Bark007', (.98, 1, .92), .17), ('Bark014', (1.25, .82, .62), .12), ('Bark015', (1, 1, 1), .16)]
 lin = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4); srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.clip(c, 1e-6, None) ** (1 / 2.4) - .055)
 def fit(im, n=512, m=6):
     a = np.asarray(im.convert('RGBA')); ys, xs = np.where(a[..., 3] > 24); im = im.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)); s = min((n - 2 * m) / im.size[0], (n - m) / im.size[1]); im = im.resize((max(1, int(im.size[0] * s)), max(1, int(im.size[1] * s))), Image.LANCZOS); o = Image.new('RGBA', (n, n)); o.paste(im, ((n - im.size[0]) // 2, n - im.size[1])); return o
@@ -12,9 +12,9 @@ def finish(im, name, gain=1.0, q=58):
     a = np.asarray(im, np.float32) / 255; al = a[..., 3]; ix = distance_transform_edt(al < .5, return_distances=False, return_indices=True); c = lin(a[..., :3])[ix[0], ix[1]] * gain; o = np.dstack([np.clip(srgb(np.clip(c, 0, 1)), 0, 1), np.clip((al - .5) * 1.25 + .5, 0, 1)]); Image.fromarray((o * 255 + .5).astype(np.uint8), 'RGBA').save(T + 'leaf_' + name + '.avif', quality=q, speed=7)
 def pictures():
     c = Image.open(UP + 'LeafSet019_2K-JPG/LeafSet019_2K-JPG_Color.jpg').convert('RGB'); o = Image.open(UP + 'LeafSet019_2K-JPG/LeafSet019_2K-JPG_Opacity.jpg').convert('L'); c.putalpha(o); W = c.size[0]
-    for i, b in enumerate([(.2, .02, .75, .29), (.02, .29, .95, .62), (.02, .62, .97, 1)]): finish(fit(c.crop(tuple(int(q * W) for q in b)).rotate(-90, expand=True)), f'spray{i}', .85)
-    for n, f in (('pine', 'pine'), ('oak', 'oak'), ('ash', 'ash')): finish(fit(Image.open(RAW + f'leaves/{f}.png').convert('RGBA')), n, .62 if n != 'pine' else .5)
-    for n in ('cherry0', 'cherry1', 'cherry2', 'beech0', 'beech1', 'maple0', 'maple1'): finish(fit(Image.open(TW + n + '.png').convert('RGBA')), n, dict(c=1.0, b=.55, m=.8)[n[0]])
+    for i, b in enumerate([(.2, .02, .75, .29), (.02, .29, .95, .62), (.02, .62, .97, 1)]): finish(fit(c.crop(tuple(int(q * W) for q in b)).rotate(-90, expand=True)), f'spray{i}', .52)
+    for n, f in (('pine', 'pine'), ('oak', 'oak'), ('ash', 'ash')): finish(fit(Image.open(RAW + f'leaves/{f}.png').convert('RGBA')), n, .45 if n != 'pine' else .38)
+    for n in ('cherry0', 'cherry1', 'cherry2', 'beech0', 'beech1', 'maple0', 'maple1'): finish(fit(Image.open(TW + n + '.png').convert('RGBA')), n, dict(c=1.0, b=.42, m=.75)[n[0]])
     # grass tufts from the scanned clumps
     g = Image.open(UP + 'grass_medium_01_4k_blend/textures/grass_medium_01_diff_4k.jpg').convert('RGB'); a = Image.open(UP + 'grass_medium_01_4k_blend/textures/grass_medium_01_alpha_4k.png').convert('L'); g.putalpha(a); W = g.size[0]
     for i, b in enumerate([(.195, .74, .49, .925), (.55, .745, .79, .87)]): finish(fit(g.crop(tuple(int(q * W) for q in b))), f'clump{i}', .8)
@@ -37,17 +37,17 @@ def cedar(seed, H=22, L=3.4, base=.2, layers=(1, 2, 0), bark=0, r0=None, dens=1.
     t = Tree(seed); r0 = r0 or H * .0165; pts, _, rad = t.limb((0, -.4, 0), (0, 1, 0), H + .4, r0, r0 * .06, 12, .012); y = H * base; k = 0
     while y < H * .985:
         f = (y - H * base) / (H * (1 - base)); l = L * (1 - f) ** .78 * t.u(.75, 1.15) + .35; i = min(11, int((y + .4) / (H + .4) * 12)); q = (y + .4) / (H + .4) * 12 - i; c = pts[i] * (1 - q) + pts[i + 1] * q; a = k * 2.39996 + t.u(-.4, .4); up = .25 + .7 * f - droop * (1 - f) * .5; d = np.array([math.cos(a), up, math.sin(a)]); n = 5
-        P, Dd, _ = t.limb(c, d, l, .035 + .02 * l, .008, n, .05, grav=.10 * droop * 2.2 * (1 - f)); m = max(2, int(l / .52 * dens))
+        P, Dd, _ = t.limb(c, d, l, (.014 + .010 * l) * (H / 23) ** .8, .006, n, .05, grav=.10 * droop * 2.2 * (1 - f)); m = max(3, int(l / .27 * dens))
         for j in range(m):
-            w = (j + .7) / m; z = min(n - 1, int(w * n)); p = P[z] + (P[z + 1] - P[z]) * (w * n - z); side = 1 if j % 2 else -1; dd = Dd[z]; lat = nm(np.cross(dd, [0, 1, 0])) * side; t.twig(p, dd * .75 + lat * t.u(.5, 1.1) + np.array([0, t.u(-.35, .1), 0]), card * t.u(.75, 1.15) * (.62 + .38 * min(1, l / 2)), layers)
-        t.twig(P[-1] - Dd[-1] * .25, Dd[-1] + np.array([0, -.1, 0]), card * .85 * (.6 + .4 * min(1, l / 2)), layers); y += H * .0145 / dens ** .5 * t.u(.7, 1.3); k += 1
+            w = (j + .7) / m; z = min(n - 1, int(w * n)); p = P[z] + (P[z + 1] - P[z]) * (w * n - z); side = 1 if j % 2 else -1; dd = Dd[z]; lat = nm(np.cross(dd, [0, 1, 0])) * side; t.twig(p, dd * t.u(.5, 1.0) + lat * t.u(.35, 1.1) + np.array([0, t.u(-.55, .25), 0]), card * t.u(.7, 1.12) * (.60 + .40 * min(1, l / 2)), layers)
+        t.twig(P[-1] - Dd[-1] * .25, Dd[-1] + np.array([0, -.1, 0]), card * .85 * (.6 + .4 * min(1, l / 2)), layers); y += H * .0118 / dens ** .5 * t.u(.7, 1.3); k += 1
     t.twig(pts[-1] - np.array([0, .7, 0]), (0, 1, 0), 1.2, layers); t.bark = bark; t.puff = (0, H * .55, 0); return t
 def round_tree(seed, H=9, spread=5.2, fork=1.7, limbs=5, layers=(4, 5, 6), bark=1, r0=.24, card=.95, lean=.12, flat=.55, depth=3, dens=1.0):
     t = Tree(seed); tr, dr, _ = t.limb((0, -.3, 0), (t.u(-lean, lean), 1, t.u(-lean, lean)), fork + .3, r0, r0 * .78, 4, .07)
     def split(p, d, L, r, lev):
-        n = 5; P, Dd, R = t.limb(p, d, L, r, r * .55, n, .13, up=.05 if lev < 2 else -.02)
+        n = 5 if lev < 3 else 3; P, Dd, R = t.limb(p, d, L, r, r * .55, n, .13, up=.05 if lev < 2 else -.02)
         if lev >= depth:
-            m = max(3, int(L / .30 * dens))
+            m = max(3, int(L / .22 * dens))
             for j in range(m):
                 w = (j + .5) / m; z = min(n - 1, int(w * n)); q = P[z] + (P[z + 1] - P[z]) * (w * n - z); a = t.r.normal(0, 1, 3); a -= Dd[z] * a.dot(Dd[z]); t.twig(q, Dd[z] * .7 + nm(a) * t.u(.5, 1.0) + np.array([0, .12, 0]), card * t.u(.75, 1.2), layers)
             t.twig(P[-1] - Dd[-1] * .1, Dd[-1], card * 1.05, layers); return
@@ -63,7 +63,7 @@ def bush(seed, H=1.2, R=.9, layers=(7, 8), card=.7, n=26, bark=1):
     t.bark = bark; t.puff = (0, H * .1, 0); return t
 def mesh(t, lod):
     """vertex: pos f32x3 | normal i8x4 (w = sway) | uv u16x2 | layer, ao, phase, tone"""
-    V = []; NN = []; UV = []; EX = []; IB = []; IL = []; n = 0; r = np.random.default_rng(99); H = max(p[0][1] + p[2] for p in t.tw) if t.tw else 1; Rm = max(1e-3, max(np.hypot(p[0][0], p[0][2]) for p in t.tw)); minr = (.0, .035, 9)[lod]; seg0 = (9, 5, 4)[lod]
+    V = []; NN = []; UV = []; EX = []; IB = []; IL = []; n = 0; r = np.random.default_rng(99); H = max(p[0][1] + p[2] for p in t.tw) if t.tw else 1; Rm = max(1e-3, max(np.hypot(p[0][0], p[0][2]) for p in t.tw)); minr = (.020, .05, 9)[lod]; seg0 = (9, 5, 4)[lod]
     for P, R in t.br:
         if R[0] < minr: continue
         if lod: k = np.linspace(0, len(P) - 1, max(2, len(P) // 3 + 1)).astype(int); P = P[k]; R = R[k]
@@ -75,9 +75,9 @@ def mesh(t, lod):
             if i:
                 for s in range(seg): a0 = n + (i - 1) * (seg + 1) + s; b0 = a0 + seg + 1; IB += [a0, a0 + 1, b0, a0 + 1, b0 + 1, b0]
         n += len(P) * (seg + 1)
-    keep = (1.0, .30, .12)[lod]; gr = (1.0, 1.75, 2.6)[lod]; pf = np.array(t.puff); order = r.permutation(len(t.tw))[:max(4, int(len(t.tw) * keep))]
+    keep = (1.0, .36, .10)[lod]; gr = (1.0, 1.55, 2.7)[lod]; pf = np.array(t.puff); order = r.permutation(len(t.tw))[:max(4, int(len(t.tw) * keep))]
     for i in order:
-        p, d, s, l, u = t.tw[i]; s = s * gr; ref = p - pf; h = np.array([ref[0], 0, ref[2]]); out = nm(ref * np.array([1, .75, 1]) + 1e-6); w = r.normal(0, 1, 3); side = nm(np.cross(d, nm(out * .8 + w * .55))); nr = nm(np.cross(side, d)); rows = 3 if lod == 0 else 2; hw = s * .5; ph = int(r.integers(256)); tone = int(np.clip(128 + r.normal(0, 34), 20, 235)); depth = np.clip(np.hypot(p[0], p[2]) / Rm, 0, 1); hh = np.clip(p[1] / H, 0, 1); ao0 = np.clip(.26 + .52 * depth ** 1.2 + .30 * hh, .2, 1)
+        p, d, s, l, u = t.tw[i]; s = s * gr; ref = p - pf; h = np.array([ref[0], 0, ref[2]]); out = nm(ref * np.array([1, .75, 1]) + 1e-6); w = r.normal(0, 1, 3); side = nm(np.cross(d, nm(out * .8 + w * .55))); nr = nm(np.cross(side, d)); rows = 3 if lod == 0 and s > 1.45 else 2; hw = s * .5; ph = int(r.integers(256)); tone = int(np.clip(128 + r.normal(0, 34), 20, 235)); depth = np.clip(np.hypot(p[0], p[2]) / Rm, 0, 1); hh = np.clip(p[1] / H, 0, 1); ao0 = np.clip(.16 + .60 * depth ** 1.3 + .32 * hh, .12, 1)
         for j in range(rows):
             f = j / (rows - 1); c = p + d * s * f - np.array([0, 1, 0]) * s * .10 * f * f
             for e in (-1, 1): V.append(c + side * hw * e); q = nm(out * .72 + nr * .22 * np.sign(nr.dot(out) or 1) + np.array([0, .32, 0]) + side * e * .18); NN.append((*q, min(1, .25 + .75 * hh) * (.4 + .6 * f))); UV.append(((e * .5 + .5) * .999, (1 - f) * .999)); EX.append((l, int(255 * min(1, ao0 * (.78 + .22 * f))), ph, tone))

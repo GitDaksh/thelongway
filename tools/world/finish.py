@@ -41,8 +41,8 @@ def main():
     # roads
     LB = np.full((n, n), -1e9, np.float32); UB = np.full((n, n), 1e9, np.float32); D1 = np.full((n, n), 1e9, np.float32); Y1 = np.zeros((n, n), np.float32); CO = np.zeros((n, n), np.float32); P = []
     for r in roads.values():
-        reg = r['reg']; e = r['hw'] + r['sh'] + (.9 if r['cls'] != 'high' else 1.6); rk = min(1.0, float(np.mean(np.abs(np.gradient(r['ground'])) * .5) * 8 + .2)); cs = 1.35 if reg in (0, 3, 4, 13, 11, 10, 15, 6) else .9
-        P.append(np.column_stack([r['xz'], r['y'] - .30, np.full(len(r['y']), e), np.full(len(r['y']), .68), np.full(len(r['y']), cs), r['kind']]))
+        reg = r['reg']; e = r['hw'] + r['sh'] + (1.7 if r['cls'] != 'high' else 2.4); rk = min(1.0, float(np.mean(np.abs(np.gradient(r['ground'])) * .5) * 8 + .2)); cs = 1.35 if reg in (0, 3, 4, 13, 11, 10, 15, 6) else .9
+        P.append(np.column_stack([r['xz'], r['y'] - .42, np.full(len(r['y']), e), np.full(len(r['y']), .68), np.full(len(r['y']), cs), r['kind']]))
     stamp(np.vstack(P).astype(np.float64), n, cell, 64.0, LB, UB, D1, Y1, CO); bad = LB > UB; mid = np.where(bad, Y1 + np.clip((LB + UB) * .5 - Y1, -.68 * np.maximum(0, D1 - CO), 1.35 * np.maximum(0, D1 - CO)), 0)
     H2 = np.where(bad, mid, np.clip(H, LB, UB)); core = D1 < CO; H2 = np.where(core, Y1, H2); cut = np.clip(H - H2, 0, 30); H = H2
     # river bed last, but never under a road

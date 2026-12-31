@@ -79,6 +79,7 @@ export class Renderer {
       if (k.due) { const a = new Float32Array([2 * x[0], -2 * y[0], z[0], 0, 2 * x[1], -2 * y[1], z[1], 0, 2 * x[2], -2 * y[2], z[2], 0, 2 * x[3], -2 * y[3], z[3], 1]); G.queue.writeBuffer(k.ub, 0, a); k.mat = a;
         const p2 = (r, s) => { const v = [s * a[r], s * a[4 + r], s * a[8 + r], 1 + s * a[12 + r]], l = Math.hypot(v[0], v[1], v[2]); return v.map(t => t / l); }; k.planes = [p2(0, 1), p2(0, -1), p2(1, 1), p2(1, -1)]; }
     }
+    { const o = new Float32Array(64); (this.occ || []).slice(0, 8).forEach((k, i) => o.set([k.p[0] - c.pos[0], k.p[1] - c.pos[1], k.p[2] - c.pos[2], k.yaw, k.hw, k.hl, 0, k.a], i * 8)); F.set('occ', o); }
     this.lamps(); G.queue.writeBuffer(this.fb, 0, F.data);
     const g = this.grade; G.queue.writeBuffer(this.postU, 0, new Float32Array([...g.lift, 0, ...g.gamma.map(x => 1 / x), 0, ...g.gain, 0, g.sat, g.con, g.vig, g.grain, g.blur * this.q.blur * (dt > 0 ? clamp(.55 / 60 / dt, .15, 1) : 0), g.ca, g.drops, g.fade, g.bloom, 0, 0, 0]));
     G.queue.writeBuffer(this.exU, 0, new Float32Array([this.reset ? 1 : 1 - Math.exp(-dt / g.espeed / 12), g.key, g.emin, g.emax]));

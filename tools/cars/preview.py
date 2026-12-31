@@ -1,6 +1,7 @@
 import sys, os, math, importlib, numpy as np
 sys.path.insert(0, os.path.dirname(__file__)); from geo import *; from body import Car
 import bpy, mathutils
+BACK = 'back' in sys.argv
 def scene(parts, spec, steer=None):
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; C = dict(paint=((.55, .02, .03), .25, 0, 1), trim=((.02, .02, .022), .5, 0, 0), trimgloss=((.01, .01, .012), .12, 0, .5), frit=((.005, .005, .006), .2, 0, 0), gap=((.002, .002, .002), .9, 0, 0), under=((.012, .012, .013), .8, 0, 0), metal=((.5, .5, .52), .35, 1, 0), chrome=((.85, .86, .88), .08, 1, 0), mirror=((.9, .9, .9), .02, 1, 0), lampin=((.03, .03, .035), .25, .5, 0), mesh=((.01, .01, .011), .6, 0, 0), head=((1, .97, .9), .3, 0, 0), drl=((1, 1, 1), .3, 0, 0), blink=((1, .4, .05), .3, 0, 0), tail=((1, .03, .02), .3, 0, 0), brake=((.6, .02, .02), .3, 0, 0), reverse=((.8, .8, .8), .3, 0, 0), plate=((.8, .8, .78), .5, 0, 0), tyre=((.018, .018, .019), .8, 0, 0), rim=((.45, .46, .48), .25, 1, 0), disc=((.4, .4, .41), .3, 1, 0), cap=((.05, .05, .05), .3, 0, 0), caliper=((.7, .05, .03), .4, 0, .3), dark=((.03, .03, .032), .8, 0, 0), dash=((.035, .035, .038), .7, 0, 0), seat=((.05, .05, .055), .8, 0, 0), lining=((.15, .15, .15), .9, 0, 0), dial=((.02, .05, .06), .2, 0, 0), screen=((.02, .03, .05), .1, 0, 0), lens=((1, 1, 1), 0, 0, 2), glass=((.55, .6, .6), 0, 0, 2), lampglass=((1, 1, 1), 0, 0, 2), tailglass=((.9, .08, .06), 0, 0, 2))
     def mat(k):
@@ -10,6 +11,8 @@ def scene(parts, spec, steer=None):
         if x == 1: b.inputs['Coat Weight'].default_value = 1; b.inputs['Coat Roughness'].default_value = .02
         if x == 2: # thin glass
             n = m.node_tree.nodes; l = m.node_tree.links; t = n.new('ShaderNodeBsdfTransparent'); t.inputs[0].default_value = (*c, 1); g = n.new('ShaderNodeBsdfGlossy'); g.inputs['Roughness'].default_value = .01; f = n.new('ShaderNodeFresnel'); mx = n.new('ShaderNodeMixShader'); l.new(f.outputs[0], mx.inputs[0]); l.new(t.outputs[0], mx.inputs[1]); l.new(g.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], n['Material Output'].inputs[0])
+        if BACK: # show inside-out faces in green
+            n = m.node_tree.nodes; l = m.node_tree.links; o = n['Material Output']; src = o.inputs[0].links[0].from_socket; ge = n.new('ShaderNodeNewGeometry'); em = n.new('ShaderNodeEmission'); em.inputs[0].default_value = (0, 1, .1, 1); em.inputs[1].default_value = 3; mx = n.new('ShaderNodeMixShader'); l.new(ge.outputs['Backfacing'], mx.inputs[0]); l.new(src, mx.inputs[1]); l.new(em.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], o.inputs[0])
         if k in ('head', 'drl', 'tail', 'blink', 'brake'): b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = 3
         return m
     def add(m, k, M=None):

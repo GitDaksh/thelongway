@@ -72,7 +72,7 @@ fn stars(d: vec3f) -> vec3f { if (d.y < 0.) { return vec3f(0.); } let a = F.time
   let E = kE * sh; c += E * sat(nl) * (dif / PI + specL(N, V, F.key.xyz, f0, rough) * min(1., ga.a * 1.6));
   if (cls == 1) { let t = gm.g; let wrap = sat((nl + .45) / 1.45); let thru = pow(sat(dot(-V, F.key.xyz)), 5.) * 1.4 + .42; c += E * alb * vec3f(1.12, 1.1, .5) * (wrap * .10 + sat(-nl * .8 + .25) * thru * t * .42) * mix(.35, 1., ga.a); } }
  // sky light, bounce from the sunlit ground, and what the surface mirrors
- let bent = normalize(N + vec3f(0., .25, 0.)); let sky = irradiance(bent) * mix(skyv, 1., .15); let bounce = F.fogC.rgb * kE * sat(F.key.y + .12) * (.5 - .5 * N.y) * (.45 + .55 * sh) ; let ma = ao / (1. - (1. - ao) * luma(alb) * .9);
+ let under = undercar(P, N); let bent = normalize(N + vec3f(0., .25, 0.)); let sky = irradiance(bent) * mix(skyv, 1., .15) * under; let bounce = F.fogC.rgb * kE * sat(F.key.y + .12) * (.5 - .5 * N.y) * (.45 + .55 * sh) ; let ma = ao / (1. - (1. - ao) * luma(alb) * .9);
  c += dif / PI * (sky + bounce) * ma; if (cls == 1) { c += alb * gm.g * irradiance(-N) * .22 * ma; }
  let R0 = reflect(-V, N); let R = normalize(mix(R0, N, rough * rough * .6)); let hz = sat(1. + dot(R, N)); var spc = textureSampleLevel(ENV, LS, vec3f(R.x, max(R.y, -.06), R.z), rough * 5.).rgb * mix(1., skyv, .8); let sr = textureSampleLevel(SR, LS, uv, 0.); spc = mix(spc, sr.rgb, sr.a); let so = sat(pow(nv + ao, exp2(-16. * rough - 1.)) - 1. + ao); c += spc * envB(f0, rough, nv) * so * hz * hz;
  // lamps
@@ -80,6 +80,8 @@ fn stars(d: vec3f) -> vec3f { if (d.y < 0.) { return vec3f(0.); } let a = F.time
  let ap = textureSampleLevel(AP, LS, vec3f(uv, sqrt(sat(z / 28000.))), 0.); c = c * ap.a + ap.rgb; let f = fogAt(uv, z); return vec4f(max(vec3f(0.), c * f.a + f.rgb), 1.); }
 fn fogAt(uv: vec2f, z: f32) -> vec4f { return textureSampleLevel(FG, LS, vec3f(uv, sat(log2(1. + z * F.fogA.w) / F.fogB.w) - .5 / f32(textureDimensions(FG).z)), 0.); }
 fn headShadow(P: vec3f) -> f32 { return 1.; }
+// soft shade under and around cars where the sky cannot reach
+fn undercar(P: vec3f, N: vec3f) -> f32 { var o = 1.; if (length(P) > 90.) { return o; } for (var i = 0; i < 8; i++) { let a = F.occ[i * 2]; let b = F.occ[i * 2 + 1]; if (b.w <= 0.) { break; } let d = P - a.xyz; if (dot(d, d) > 30.) { continue; } let c = cos(a.w); let s = sin(a.w); let q = vec2f(abs(d.x * c + d.z * s), abs(-d.x * s + d.z * c)) - b.xy; let k = length(max(q, vec2f(0.))) + min(max(q.x, q.y), 0.); let h = smoothstep(.75, .02, d.y); o = min(o, 1. - b.w * smoothstep(.62, -.42, k) * h * smoothstep(-.2, .5, N.y)); } return o; }
 fn aoAt(p: vec2f, z: f32) -> f32 { let h = p * .5 - .5; let i = floor(h); let f = h - i; var s = 0.; var w = 0.; for (var k = 0; k < 4; k++) { let o = vec2f(f32(k & 1), f32(k >> 1)); let q = textureLoad(AO, clamp(vec2i(i + o), vec2i(0), vec2i(textureDimensions(AO)) - 1), 0).rg; let b = mix(1. - f.x, f.x, o.x) * mix(1. - f.y, f.y, o.y) * exp(-abs(q.y - z) / (z * .02 + .01)) + 1e-4; s += q.x * b; w += b; } return s / w; }
 `;
 export const FOG = `#include "frame"

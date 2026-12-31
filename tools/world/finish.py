@@ -78,7 +78,7 @@ def main():
     clear = smooth(2, 7, d2 - 4) * (1 - town); tea = smooth(1500, 900, np.hypot(X2 - 1050, Z2 - 1230)) * smooth(-.30, .02, nz) * smooth(.80, .55, s2) * smooth(.10, .17, s2) * clear; vin = np.clip(w2('vine') * 1.25, 0, 1) * smooth(-.22, .06, nz) * smooth(.40, .26, s2) * clear * smooth(-1500, -1700, Z2); forest *= (1 - tea) * (1 - vin * .96); lush = np.maximum(lush, tea); field = np.clip(np.maximum(np.maximum(fm, tea), vin), 0, 1)
     from PIL import Image
     def png(name, *c): a = np.stack([np.clip(x, 0, 1) for x in c], -1); im = Image.fromarray((a * 255 + .5).astype(np.uint8), 'RGB'); im.save(OUT + name, quality=88, subsampling='4:4:4', speed=7); print(name, os.path.getsize(OUT + name) // 1024, 'KB')
-    png('ground1.avif', forest, lush, field); png('ground2.avif', sand, salt, red); png('ground3.avif', vis, fl, np.clip(w2('snow') * .9 + w2('alps') * .8, 0, 1))
+    png('ground1.avif', forest, lush, field); png('ground2.avif', sand, salt, red); png('ground3.avif', vis, vis * 0 + .5, np.clip(w2('snow') * .9 + w2('alps') * .8, 0, 1))
     # far land around the map, 64 km wide
     m = 256; a = ((np.arange(m) + .5) / m - .5) * 65536; FX, FZ = np.meshgrid(a, a); FX = FX.astype(np.float32); FZ = FZ.astype(np.float32); north = smooth(-6500, -11500, FZ); south = smooth(7000, 11000, FZ) * smooth(1500, 4500, FX) * smooth(15000, 9000, FX); rg = ridged(FX, FZ, 5200, 6, 111, sharp=.5)
     fh = np.where(north > 0, north * (300 + 1900 * rg * smooth(17000, 7000, np.abs(FX) - 1500) - 260 * smooth(9000, 22000, np.abs(FX))), 0) - 40 * (1 - north) + south * (75 + 900 * rg * smooth(11000, 19000, FZ)); (np.clip(fh + 64, 0, 2040) * 32).astype(np.uint16).tofile(OUT + 'far.bin')

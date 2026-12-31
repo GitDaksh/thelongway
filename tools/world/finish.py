@@ -55,7 +55,7 @@ def main():
     H = np.clip(H, -60, 1900); print('carved', round(time.time() - t0, 1), 's', H.min(), H.max())
     np.save(W + 'final.npy', H.astype(np.float32)); np.save(W + 'roaddist.npy', D1.astype(np.float32))
     # height file: u16, 1/32 m, offset 64 m, predicted from neighbours, split in two byte planes, gzip
-    qh = np.round((H + 64) * 32).astype(np.int32); p = qh.copy(); L = np.zeros_like(p); T = np.zeros_like(p); C = np.zeros_like(p); L[:, 1:] = p[:, :-1]; T[1:] = p[:-1]; C[1:, 1:] = p[:-1, :-1]; L[:, 0] = T[:, 0]; T[0] = L[0]; C[0] = L[0]; C[:, 0] = T[:, 0]
+    qh = np.round((H + 64) * 32).astype(np.int32); far2 = D1 > 34; far8 = D1 > 130; qh = np.where(far2, (qh + 1) // 2 * 2, qh); qh = np.where(far8, (qh + 2) // 4 * 4, qh); qh = np.where(H < -5, (qh + 16) // 32 * 32, qh); p = qh.copy(); L = np.zeros_like(p); T = np.zeros_like(p); C = np.zeros_like(p); L[:, 1:] = p[:, :-1]; T[1:] = p[:-1]; C[1:, 1:] = p[:-1, :-1]; L[:, 0] = T[:, 0]; T[0] = L[0]; C[0] = L[0]; C[:, 0] = T[:, 0]
     pred = np.where(C >= np.maximum(L, T), np.minimum(L, T), np.where(C <= np.minimum(L, T), np.maximum(L, T), L + T - C)); e = (p - pred); zz = ((e << 1) ^ (e >> 31)) & 0xffff
     raw = np.concatenate([(zz & 255).astype(np.uint8).ravel(), (zz >> 8).astype(np.uint8).ravel()]).tobytes(); g = gzip.compress(raw, 9); open(OUT + 'height.bin', 'wb').write(g); print('height.bin', len(g) / 1e6, 'MB')
     # ground maps, 8 m

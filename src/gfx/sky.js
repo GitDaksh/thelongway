@@ -116,7 +116,11 @@ wgsl('skycol', `
 #include "hemi"
 #include "skyuv"
 // sky without the sun disc; needs SV (sky view), CD (cloud dome), LS (linear sampler)
-fn skyColor(d: vec3f) -> vec3f { let s = textureSampleLevel(SV, LS, skyUV(d, camR()), 0.).rgb; if (d.y < .0) { return s; } let c = textureSampleLevel(CD, LS, hemiUV(d), 0.); let f = smoothstep(0., .03, d.y); return mix(s, s * c.a + c.rgb, f); }
+// a thunderstorm far away over the desert: dark tower, rain below it, light inside it now and then
+fn storm(d: vec3f, c: vec3f) -> vec3f { let k = F.dbg.x; if (k < .01 || d.y < -.03 || d.y > .4) { return c; } var da = atan2(d.x, -d.z) - F.dbg.y; da -= 6.2831853 * round(da / 6.2831853); let w = smoothstep(1.15, .45, abs(da)) * k; if (w <= 0.) { return c; } let el = d.y; let t = F.time.x * .002;
+ let n = vn2(vec2f(da * 4.5 + t, el * 9.)) * .55 + vn2(vec2f(da * 12. - t, el * 24. + 7.)) * .3 + vn2(vec2f(da * 31., el * 58. + 3.)) * .15; let base = .050 + .020 * (vn2(vec2f(da * 8., 2.)) - .5); let top = base + .10 + .17 * n * smoothstep(1.1, .1, abs(da)); let body = smoothstep(top, top - .035 - .05 * n, el) * smoothstep(base - .008, base + .010, el); let l = max(luma(c), 1e-5); let up = smoothstep(base, top, el);
+ var o = c; let rs = vn2(vec2f(da * 26. + el * 7., 1.)) * .6 + vn2(vec2f(da * 71. + el * 16., 5.)) * .4; let rain = smoothstep(base + .012, base - .006, el) * smoothstep(.32, .70, rs) * smoothstep(-.03, .0, el); o = mix(o, vec3f(.40, .46, .58) * l, rain * w * .62); let cc = mix(vec3f(.17, .21, .30), vec3f(.62, .60, .64), up * up * (.35 + .9 * n)) * l; o = mix(o, cc, body * w * .94); return o + vec3f(.72, .78, 1.) * F.dbg.z * (body + rain * .5) * w * exp(-sq((da - F.dbg.w * 0. - .3 * sin(floor(F.time.x * .1) * 5.)) * 4.)) * (.25 + n) * .9; }
+fn skyColor(d: vec3f) -> vec3f { let s = textureSampleLevel(SV, LS, skyUV(d, camR()), 0.).rgb; if (d.y < .0) { return storm(d, s); } let c = textureSampleLevel(CD, LS, hemiUV(d), 0.); let f = smoothstep(0., .03, d.y); return storm(d, mix(s, s * c.a + c.rgb, f)); }
 `);
 const ENV = `#include "frame"
 @group(1) @binding(0) var o: texture_storage_2d_array<rgba16float, write>;

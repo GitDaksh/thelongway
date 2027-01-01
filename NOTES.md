@@ -40,3 +40,9 @@ In the console: `await tp('Road name', metres, {t, w, s, cam, park, v, look, fov
 
 ## Ideas for next time
 - Real shadows from headlights, leaves with more small detail close up, a cockpit per car, more songs.
+
+## State on 1 Jan 2027, 07:45
+- Passed in the sandbox with the last version: all 18 events, every trap, drift zone, jump, delivery, meet, photo spot, garage and all 56 boards, 15 minutes of random keys on the real physics, random keys and clicks in the real page, every button of every screen, own songs, route planning, gamepad, a connection that keeps failing, a lost graphics card, no flash while the quality changes. First download 23.3 MB, whole game 31 MB.
+- Every road was driven both ways with a drift coupe, a hypercar and a rally car. The rally car and the hypercar finish all of them; the drift coupe slides off the Slot Canyon Trail (a dirt road) in one direction.
+- Seen on the real Mac until 06:03: all regions, 9 to 13 ms of graphics per frame in most of them, about 690 MB at most.
+- Still to do on the real Mac: speed in every region by day, night and rain, 20 minutes without a break, `scan(30)` for flashes, and a look at everything changed after 06:03 (far mountains, snow line, browner road edges).

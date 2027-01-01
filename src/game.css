@@ -53,3 +53,4 @@ input[type=range]{accent-color:#fff;height:24px;cursor:pointer}
 @media (max-height:760px){.side{padding:22px 30px;gap:5px}.btn{padding:8px 14px;font-size:18px}.tbox h1{font-size:88px}}
 
 .load.stop{padding:0 24px;text-align:center}.load.stop p{max-width:560px;font-size:18px;line-height:1.5;color:var(--ink);opacity:.85;margin:0}.load.stop h1{margin:0}
+html body canvas,html body img,html body svg{filter:none!important}

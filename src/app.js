@@ -57,7 +57,7 @@ export class App {
   }
   // ---- and after ----
   late(dt, real) {
-    const g = this.g, s = g.sim, h = this.hud; const nr = s.wh[0].surf && s.wh[0].surf.road && s.wh[0].surf.road.name; if (nr) g.near2 = nr; if (!g.lock) { h.update(dt, g); h.place(g.near2 || '', REGION[g.regName] || ''); const k = g.play.hintNow; k ? h.hint(g.input.usePad ? k[0].map(x => ({ P: 'Photo', F: 'L3', Enter: 'A', R: 'B' }[x] || x)) : k[0], k[1]) : h.hint(null); }
+    const g = this.g, s = g.sim, h = this.hud; const nr = s.wh[0].surf && s.wh[0].surf.road && s.wh[0].surf.road.name; if (nr) g.near2 = nr; if (!g.lock) { h.update(dt, g); h.place(g.near2 || '', REGION[g.regName] || ''); const c = g.ctl, sp = g.sim.speed; if (c && (c.thr > .3 || c.brk > .3) && sp < 1.2) this.stk = (this.stk || 0) + dt; else if (sp > 2.5 || !c) this.stk = 0; const k = g.play.hintNow || (this.stk > 2.5 ? [['R'], 'Back on the road'] : null); k ? h.hint(g.input.usePad ? k[0].map(x => ({ P: 'Photo', F: 'L3', Enter: 'A', R: 'B' }[x] || x)) : k[0], k[1]) : h.hint(null); }
     const pop = s.shifted && s.thr < .5 ? 1 : 0; s.shifted = 0; this.safe('sound', () => this.snd.update(real, s, { inside: g.cam.mode === 3 && !g.freeCam, wet: this.sky.wet, rain: g.under ? 0 : this.sky.w.rain, tunnel: !!g.under, mute: g.lock && !g.title || g.title || g.rewinding, pop }));
   }
 }

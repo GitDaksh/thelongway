@@ -90,3 +90,4 @@ export class Cars {
   shadow(r, R, k) { if (k.i > 1 || !this.p.sh.p || !this.draws) return; r.setPipeline(this.p.sh.p); r.setBindGroup(1, this.b1); this.run(r, d => !d.glass || d.g.n > 0); }
   forward(r) { if (!this.p.coat.p || !this.p.glass.p || !this.b2 || !this.draws) return; r.setBindGroup(1, this.b1); r.setBindGroup(2, this.b2); r.setPipeline(this.p.coat.p); this.run(r, d => d.body && d.d < 60); r.setPipeline(this.p.glass.p); this.run(r, d => d.glass); }
 }
+Cars.TAB = TAB; Cars.MAXP = MAXP;

@@ -7,7 +7,7 @@ export const Frame = struct('Frame', [
   ['res', 'vec4'], ['out', 'vec4'], ['jit', 'vec4'],
   ['sun', 'vec4'], ['sunE', 'vec4'], ['moon', 'vec4'], ['moonE', 'vec4'], ['key', 'vec4'], ['keyC', 'vec4'],
   ['time', 'vec4'], ['wind', 'vec4'], ['wx', 'vec4'], ['wx2', 'vec4'], ['air', 'vec4'],
-  ['fogA', 'vec4'], ['fogB', 'vec4'], ['fogC', 'vec4'], ['cloud', 'vec4'], ['season', 'vec4'], ['clus', 'vec4'], ['car', 'vec4'], ['carF', 'vec4'], ['misc', 'vec4'], ['dbg', 'vec4'], ['occ', 'vec4', 16],
+  ['fogA', 'vec4'], ['fogB', 'vec4'], ['fogC', 'vec4'], ['cloud', 'vec4'], ['season', 'vec4'], ['clus', 'vec4'], ['car', 'vec4'], ['carF', 'vec4'], ['misc', 'vec4'], ['dbg', 'vec4'], ['dash', 'vec4'], ['occ', 'vec4', 16],
 ]);
 wgsl('frame', Frame.wgsl + `
 @group(0) @binding(0) var<uniform> F: Frame;

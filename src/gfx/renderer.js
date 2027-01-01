@@ -74,7 +74,7 @@ export class Renderer {
     this.right = R; this.upv = Up; this.back = back; this.vpNJ = vpNJ; this.view = view;
     F.set('vp', vp); F.set('vpNJ', vpNJ); F.set('pvp', M.mul(pv.vp, T)); F.set('ivp', M.inv(vp)); F.set('ivpNJ', M.inv(vpNJ)); F.set('view', view); F.set('cam', [...c.pos, c.near]); F.set('camHi', [...hi, 0]); F.set('camLo', [...V.sub(c.pos, hi), 0]); F.set('camD', [...d, 0]);
     F.set('res', [this.w, this.h, 1 / this.w, 1 / this.h]); F.set('out', [this.W, this.H, 1 / this.W, 1 / this.H]); F.set('jit', [j[0], j[1], 0, 0]);
-    F.set('time', [e.t % 3600, dt, this.frame % 1024, e.exposure]); for (const k of ['sun', 'sunE', 'moon', 'moonE', 'key', 'keyC', 'wind', 'wx', 'wx2', 'air', 'fogA', 'fogB', 'fogC', 'cloud', 'season', 'car', 'carF']) if (e[k]) F.set(k, e[k]);
+    F.set('time', [e.t % 3600, dt, this.frame % 1024, e.exposure]); for (const k of ['sun', 'sunE', 'moon', 'moonE', 'key', 'keyC', 'wind', 'wx', 'wx2', 'air', 'fogA', 'fogB', 'fogC', 'cloud', 'season', 'car', 'carF', 'dash']) if (e[k]) F.set(k, e[k]);
     const th = Math.tan(c.fov / 2); F.set('misc', [th, e.sunUp ? 1 : 0, th * asp, Math.max(.40, Math.min(1, this.w / this.W * 1.12))]); F.set('clus', [CLX, CLY, CLZ, CLZ / Math.log2(400)]); F.set('dbg', [...(this.storm || [0, 0, 0]), this.reset ? 1 : 0]); this.prev = { vp: vpNJ, pos: [...c.pos] };
     // view frustum, camera-relative planes
     const m = vpNJ, pl = (a, s) => { const p = [m[3] + s * m[a], m[7] + s * m[4 + a], m[11] + s * m[8 + a], m[15] + s * m[12 + a]], l = Math.hypot(p[0], p[1], p[2]); return p.map(x => x / l); }; this.planes = [pl(0, 1), pl(0, -1), pl(1, 1), pl(1, -1)];

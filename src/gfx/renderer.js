@@ -68,7 +68,7 @@ export class Renderer {
   }
   // Fill the frame constants. e = everything about sky, light and weather (see world/weather.js)
   constants(e, dt) {
-    const c = this.cam, asp = this.w / this.h, back = V.mul(V.norm(c.fwd), -1), R = V.norm(V.cross(c.up, back)), Up = V.cross(back, R), view = M.view(R, Up, back), proj = M.persp(c.fov, asp, c.near), vpNJ = M.mul(proj, view);
+    const c = this.cam, asp = this.W / this.H, back = V.mul(V.norm(c.fwd), -1), R = V.norm(V.cross(c.up, back)), Up = V.cross(back, R), view = M.view(R, Up, back), proj = M.persp(c.fov, asp, c.near), vpNJ = M.mul(proj, view);
     const n = 8 * Math.ceil((this.W / this.w) ** 2), j = this.noJit ? [0, 0] : HALTON[this.frame % Math.min(32, n)], jx = j[0] * 2 / this.w, jy = -j[1] * 2 / this.h, vp = vpNJ.slice(); for (let i = 0; i < 4; i++) { vp[i * 4] += jx * vp[i * 4 + 3]; vp[i * 4 + 1] += jy * vp[i * 4 + 3]; }
     const pv = this.prev && !this.reset ? this.prev : { vp: vpNJ, pos: c.pos }, d = V.sub(c.pos, pv.pos), T = M.id(); T[12] = d[0]; T[13] = d[1]; T[14] = d[2]; const hi = c.pos.map(x => Math.round(x * 16) / 16);
     this.right = R; this.upv = Up; this.back = back; this.vpNJ = vpNJ; this.view = view;
@@ -96,7 +96,7 @@ export class Renderer {
   lamps() {
     const L = this.lampList, A = this.lpA, I = this.liA, c = this.cam, N = CLX * CLY * CLZ; I.fill(0); if (!L.length) { G.queue.writeBuffer(this.li, 0, I); return; }
     for (const l of L) { const d = V.sub(l.p, c.pos); l.z = -V.dot(d, this.back); l.d2 = V.dot(d, d); } let list = L.filter(l => l.z > -l.r && l.z - l.r < 400); if (list.length > MAXL) list = list.sort((a, b) => a.d2 / a.r - b.d2 / b.r).slice(0, MAXL);
-    const th = Math.tan(c.fov / 2), asp = this.w / this.h, sl = z => clamp(Math.log2(Math.max(z, 1)) * CLZ / Math.log2(400), 0, CLZ - 1) | 0;
+    const th = Math.tan(c.fov / 2), asp = this.W / this.H, sl = z => clamp(Math.log2(Math.max(z, 1)) * CLZ / Math.log2(400), 0, CLZ - 1) | 0;
     list.forEach((l, i) => { const o = i * 16, d = V.sub(l.p, c.pos); A.set([d[0], d[1], d[2], l.r, l.c[0], l.c[1], l.c[2], l.kind || 0, ...(l.dir || [0, -1, 0]), l.cos ?? -1, l.soft || 8, 0, 0, 0], o);
       const x = V.dot(d, this.right), y = V.dot(d, this.upv), z = l.z, r = l.r, z0 = sl(z - r), z1 = sl(z + r); for (let k = z0; k <= z1; k++) { const zz = k === 0 ? .05 : 2 ** (k * Math.log2(400) / CLZ), zf = 2 ** ((k + 1) * Math.log2(400) / CLZ), zn = Math.max(zz, Math.min(zf, Math.max(z - r, .05))); const ext = (p, t) => { const a = (p - r) / t, b = (p + r) / t; return [Math.min(a / zn, a / zf), Math.max(b / zn, b / zf)]; }, [xa, xb] = ext(x, th * asp), [ya, yb] = ext(y, th); if (xa > 1 || xb < -1 || ya > 1 || yb < -1) continue; const X0 = clamp((xa * .5 + .5) * CLX, 0, CLX - 1) | 0, X1 = clamp((xb * .5 + .5) * CLX, 0, CLX - 1) | 0, Y0 = clamp((.5 - yb * .5) * CLY, 0, CLY - 1) | 0, Y1 = clamp((.5 - ya * .5) * CLY, 0, CLY - 1) | 0; for (let yy = Y0; yy <= Y1; yy++) for (let xx = X0; xx <= X1; xx++) { const q = ((k * CLY + yy) * CLX + xx) * CSTR, n = I[q]; if (n < CSTR - 1) { I[q + 1 + n] = i; I[q] = n + 1; } } } });
     G.queue.writeBuffer(this.lp, 0, A, 0, list.length * 16); G.queue.writeBuffer(this.li, 0, I); this.lampN = list.length;

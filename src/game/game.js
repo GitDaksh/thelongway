@@ -16,7 +16,9 @@ export class Game {
   // a car model if it is already here; otherwise it is fetched quietly
   fleet(id) { const m = this.R.cars.models.get(id); if (m && m.lods) return m; if (!this.pend.has(id) && this.pend.size < 2) { this.pend.add(id); this.R.cars.model(id).catch(e => console.error('Car ' + id, e.message)).finally(() => this.pend.delete(id)); } return null; }
   // switch cars on the spot, with that car's own paint and tuning
-  async drive(id) { const p = this.save.p, L = p.look[id] || {}; this.switching = 1; try { await this.car(id); } finally { this.switching = 0; } p.car = id; this.dress(); this.save.touch(); this.hist.length = 0; if (this.snd) this.snd.engine(this.model.snd && this.model.snd.cyl ? this.model.snd : { cyl: 4, pipe: [84, 129], rough: .45 }); }
+  async drive(id) { const p = this.save.p, L = p.look[id] || {}; this.switching = 1; try { await this.car(id); } finally { this.switching = 0; } p.car = id; this.dress(); this.save.touch(); this.hist.length = 0; this.voice(id); }
+  // every car has its own engine sound
+  voice(id) { if (this.snd) this.snd.engine(this.model.snd && this.model.snd.cyl ? this.model.snd : { cyl: 4, pipe: [84, 129], rough: .45 }, id); }
   dress() { // paint, stance, plate and upgrades from the profile
     const p = this.save.p, id = this.model.id, L = p.look[id] || {}, U = p.up[id] || {}, D = this.sim, base = this.model.sim || {}; this.look = { col: L.col || PAINT[id] || [.36, .008, .010], kind: L.kind ?? 1, flake: .6, rim: L.rim, neon: L.neon }; this.low = L.low || 0; this.neon = L.neon || null; const e = U.engine || 0, t = U.tyres || 0, b = U.brakes || 0, w = U.weight || 0; D.d.power = (base.power || 1) * (1 + e * .12); D.d.grip = (base.grip || 1) * (1 + t * .035); D.d.brake = (base.brake || 1) * (1 + b * .11); D.d.mass = (base.mass || 1240) * (1 - w * .055); if (this.plateText !== (L.plate || p.plate)) { this.plateText = L.plate || p.plate; this.R.cars.plate((this.plateText || 'LONG WAY').toUpperCase()); } }
   setRoute(r) { this.route = r; this.routeI = 0; }

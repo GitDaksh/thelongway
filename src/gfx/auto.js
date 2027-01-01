@@ -6,7 +6,7 @@ export class Auto {
   // the reserve steps also thin out far leaves and grass a little and refresh distant shadows less often
   use() { const [o, k] = this.S[this.k], q = this.R.q, l = this.k < 2 ? 2 - this.k : 0; q.out = o; q.scale = k; q.trees = [1, .82, .66][l]; q.grass = [1, .8, .6][l]; [[1, 2, 3, 8], [1, 3, 4, 12], [1, 3, 6, 16]][l].forEach((n, i) => { if (this.R.cas && this.R.cas[i]) this.R.cas[i].every = n; }); }
   // title and garage: the car is the star and 30 pictures a second are plenty, so draw about three times as many pixels
-  show(on) { if (!this.on || on === !!this.sh) return; this.sh = on; const q = this.R.q; if (on) { q.out = this.S === BIG ? 1 : 1; q.scale = this.S === BIG ? .56 : .9; q.trees = q.grass = 1; } else this.use(); this.slow = this.fast = 0; this.wait = 1500; this.g = undefined; }
+  show(on) { if (!this.on || on === !!this.sh) return; this.sh = on; const q = this.R.q; if (on) { q.out = 1; q.scale = this.S === BIG ? .64 : .95; q.trees = q.grass = 1; } else this.use(); this.slow = this.fast = 0; this.wait = 1500; this.g = undefined; }
   step(raw) {
     if (!this.on) return; const R = this.R; this.t += raw; this.avg += (Math.min(raw, 60) - this.avg) * .04; const g = R.T.on ? R.T.last : 0; if (this.seen !== R.T.seq) { this.seen = R.T.seq; this.g = this.g === undefined ? g : this.g * .8 + g * .2; } if (this.t < 2500 || this.wait > 0 && (this.wait -= raw) > 0) return;
     const load = R.T.on && this.g ? this.g : this.avg > 17.6 ? 17 : 11, tgt = this.target || 13.8; // milliseconds of graphics work per frame

@@ -37,7 +37,7 @@ export class LifeSim {
     const birds = [], sea = ['jcoast', 'port', 'palm', 'cliff', 'ocean', 'lake', 'city'].includes(g.regName); if (!night && sky.w.rain < .5 && !g.under) for (const f of this.flocks) { if (!f.c || Math.hypot(f.c[0] - P[0], f.c[2] - P[2]) > 420) { const h = Math.atan2(g.sim.v[0], -g.sim.v[2]) + (this.R() - .5) * 1.6, d = f.c ? 260 : 120 + f.i * 60; const x = P[0] + Math.sin(h) * d, z = P[2] - Math.cos(h) * d; f.c = [x, Math.max(0, this.w.ground(x, z), P[1] - 12), z]; } f.a += dt * 8.5 / f.r; for (let i = 0; i < f.n; i++) { const k = hash2(i, f.i, 3), k2 = hash2(i, f.i, 4), a = f.a + (i - f.n / 2) * .055 + k * .3, r = f.r + (k2 - .5) * 14, y = f.c[1] + f.h + Math.sin(a * 1.7 + k * 5) * 5 + k * 7; birds.push({ p: [f.c[0] + Math.cos(a) * r, y, f.c[2] + Math.sin(a) * r], yaw: a + Math.PI, mv: [0, 0, 0], size: sea ? 1.25 : .8, ph: this.t * (7 + 3 * k) * (Math.sin(this.t * .4 + k * 9) > -.2 ? 1 : .25) + k * 6, c0: sea ? [.72, .73, .74] : [.022, .022, .026] }); } }
     this.d.set(near, far, birds, this.bursts); this.count = [near.length, far.length, birds.length];
   }
-  model(id) { const m = this.models[id]; if (m === undefined) { this.models[id] = null; this.g.R.cars.model(id).then(x => this.models[id] = x); } return m; }
+  model(id) { const m = this.models[id]; if (m === undefined) { this.models[id] = null; this.g.R.cars.model(id).then(x => this.models[id] = x, () => setTimeout(() => { delete this.models[id]; }, 9000)); } return m; }
   // trains, boats and the ship ride through the car renderer
   cars(dt) {
     const g = this.g, P = g.sim.p, o = [], r = this.rail, on = g.lightsOn, L = { head: on ? 1 : 0, tail: 1, run: 0 }, t = this.train[0]; const look = { col: [.7, .7, .7], kind: 0, flake: 0 };

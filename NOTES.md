@@ -9,6 +9,7 @@ Everything the site serves is already built and committed, so Vercel only copies
 - `tools/push.sh "message" ["query"]` builds, runs the real game in headless Chrome, refuses to push if anything errors, then commits and pushes
 - `node tools/run.mjs "query" seconds [out.png] ["KeyW:500,KeyC"]` the real game in headless Chrome (software graphics: slow, only for errors and looks)
 - Robots, without graphics, real physics on the real map: `node tools/robot.mjs roads|events|acts|keys 600|solids` (`CAR=fjell` chooses the car)
+- Every button of every screen: `node tools/menus.mjs` (`GL=1` for the WebGL2 version). Memory while jumping around the map: `node tools/leak.mjs 40`
   - roads: every road both ways; events: every race, rally and duel; acts: every trap, drift zone, jump, board, garage, meet, photo spot, delivery and a challenge by flashing; keys: random keys; solids: nothing may stand on a road
 - Map, in this order: `python3 tools/world/terrain.py`, `roads.py`, `finish.py` (scratch files in ~/work). Textures `tools/tex/build.py`, plants `tools/trees/build.py --drawn`, cars `tools/cars/export.py name`
 - Sound: `tools/sound.mjs` renders radio songs offline and prints loudness (needs an esbuild bundle that exposes `renderSong`)
@@ -33,9 +34,9 @@ In the console: `await tp('Road name', metres, {t, w, s, cam, park, v, look, fov
 - On a MacBook Air M1 in Brave: 60 fps, 9 to 14 ms of graphics work, 600 to 660 MB graphics memory, 2 to 4 ms processor.
 
 ## Decisions
-- WebGPU only. Browsers without it get a clear message. A WebGL2 version was left out for time.
+- WebGPU is the real thing. Browsers without it get the same game with simple WebGL2 pictures (`src/gl/basic.js`, one file, no shadows or reflections). `?gl=1` shows it in any browser. It pretends to be a WebGPU device for the code that builds roads and cars, so new geometry appears there by itself.
 - Practice mode never writes to the player's storage. Own songs stay in the browser (IndexedDB `tlw-songs`), profiles in localStorage `tlw-profiles-1`.
 - Licences: `public/licences.txt` and the credits screen.
 
 ## Ideas for next time
-- Real shadows from headlights, leaves with more small detail close up, a cockpit per car, more songs, WebGL2 version.
+- Real shadows from headlights, leaves with more small detail close up, a cockpit per car, more songs.
